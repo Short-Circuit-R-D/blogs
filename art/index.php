@@ -1,0 +1,87 @@
+<?php
+/**
+ * SC Article Creator — host page
+ * Short Circuit Company · brand ref: https://shortcircuit.company/SCbrand
+ */
+require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/cms.php';
+sc_require_admin();
+$editorArticle = null;
+if (!empty($_GET['article_id']) && ctype_digit((string)$_GET['article_id'])) {
+  $editorArticle = sc_cms_article((int)$_GET['article_id']);
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Article Creator — Short Circuit Company</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="sc-topbar">
+  <img class="sc-logo" src="https://shortcircuit.company/assets/img/logo-dark.svg" alt="Short Circuit Company">
+  <span class="sc-app-name">ARTICLE CREATOR</span>
+
+  <div class="sc-filename-field">
+    <input type="text" id="sc-filename-input" placeholder="article-title (used as filename)">
+  </div>
+
+  <div class="sc-topbar-actions">
+    <button type="button" id="sc-btn-new" class="sc-btn sc-btn-ghost">New</button>
+    <button type="button" id="sc-btn-refresh" class="sc-btn sc-btn-ghost">Refresh</button>
+    <button type="button" id="sc-btn-direction" class="sc-btn sc-btn-ghost" title="Toggle article text direction">LTR (English)</button>
+    <button type="button" id="sc-btn-import" class="sc-btn sc-btn-ghost">Import</button>
+    <input type="file" id="sc-import-file-input" accept=".md,.markdown,.txt,.html,.htm,.docx,.pdf" hidden>
+    <button type="button" id="sc-btn-pdf-settings" class="sc-btn sc-btn-ghost" title="PDF font, spacing &amp; line-height settings">PDF Settings</button>
+    <button type="button" id="sc-btn-export-pdf" class="sc-btn sc-btn-outline">Export PDF</button>
+    <button type="button" id="sc-btn-save" class="sc-btn sc-btn-primary">Save</button>
+  </div>
+</header>
+
+<div class="sc-app">
+
+  <!-- Left panel: draggable block palette -->
+  <aside class="sc-panel sc-panel-left">
+    <h2 class="sc-small-head">Blocks</h2>
+    <div class="sc-block-palette">
+      <div class="sc-palette-item" data-type="h1"><span class="sc-icon">H1</span>Heading 1</div>
+      <div class="sc-palette-item" data-type="h2"><span class="sc-icon">H2</span>Heading 2</div>
+      <div class="sc-palette-item" data-type="h3"><span class="sc-icon">H3</span>Heading 3</div>
+      <div class="sc-palette-item" data-type="paragraph"><span class="sc-icon">¶</span>Paragraph</div>
+      <div class="sc-palette-item" data-type="quote"><span class="sc-icon">"</span>Quote</div>
+      <div class="sc-palette-item" data-type="code"><span class="sc-icon">&lt;/&gt;</span>Code block</div>
+      <div class="sc-palette-item" data-type="list"><span class="sc-icon">•</span>List</div>
+      <div class="sc-palette-item" data-type="image"><span class="sc-icon">▧</span>Image</div>
+      <div class="sc-palette-item" data-type="table"><span class="sc-icon">▦</span>Table</div>
+      <div class="sc-palette-item" data-type="divider"><span class="sc-icon">—</span>Divider</div>
+      <div class="sc-palette-item" data-type="reference"><span class="sc-icon">🔗</span>References</div>
+    </div>
+    <p class="sc-palette-hint">Drag a block into the canvas, or click it to add at the end. Drag the ⠿ handle on any block to reorder.</p>
+  </aside>
+
+  <!-- Center: canvas -->
+  <main class="sc-panel" style="padding:0;overflow-y:auto;">
+    <div class="sc-canvas-wrap">
+      <div class="sc-canvas" id="sc-canvas"></div>
+    </div>
+  </main>
+
+  <!-- Right panel: saved articles -->
+  <aside class="sc-panel sc-panel-right">
+    <h2 class="sc-small-head">Saved Articles</h2>
+    <div class="sc-file-list" id="sc-file-list">
+      <div class="sc-empty-files">Loading…</div>
+    </div>
+  </aside>
+
+</div>
+
+<div class="sc-toast" id="sc-toast"></div>
+
+<script src="assets/js/editor.js" defer></script>
+<script>window.SC_ARTICLE_ID = <?= $editorArticle ? (int)$editorArticle['id'] : 'null' ?>; window.SC_ARTICLE_FILE = <?= json_encode($editorArticle ? ($editorArticle['markdown_path'] ? basename($editorArticle['markdown_path']) : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '.md')) : null) ?>;</script>
+</body>
+</html>

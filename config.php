@@ -29,7 +29,7 @@ $isLocal = $host === 'localhost'
 if ($isLocal) {
     // 127.0.0.1 (not "localhost") so PHP uses TCP and honours port 3307.
     define('DB_HOST', '127.0.0.1');
-    define('DB_PORT', 3307);
+    define('DB_PORT', 3306);
     define('DB_NAME', 'tech_data');
     define('DB_USER', 'root');
     define('DB_PASS', '');

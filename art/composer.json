@@ -1,0 +1,17 @@
+{
+    "name": "shortcircuit/article-creator",
+    "description": "SC Article Creator — server-side PDF export and multi-format import",
+    "type": "project",
+    "require": {
+        "php": ">=7.4",
+        "ext-gd": "*",
+        "ext-mbstring": "*",
+        "ext-zip": "*",
+        "ext-dom": "*",
+        "mpdf/mpdf": "^8.2",
+        "smalot/pdfparser": "^2.9"
+    },
+    "autoload": {
+        "classmap": ["includes/"]
+    }
+}

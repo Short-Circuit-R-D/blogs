@@ -137,6 +137,11 @@ h2.section-title{font-family:var(--font-headline);font-size:32px;font-weight:400
 .article-icon .icon-fallback{width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
 .article-head h2{font-family:var(--font-headline);font-size:34px;text-transform:uppercase;margin:0 0 6px;line-height:1.05;}
 .article-intro{font-size:var(--text-base);line-height:1.7;color:var(--sc-text);max-width:760px;margin:0 0 var(--space-lg);}
+.article-markdown{max-width:860px;line-height:1.75;color:var(--sc-text);}
+.article-markdown h1,.article-markdown h2,.article-markdown h3{font-family:var(--font-headline);text-transform:uppercase;line-height:1.15;margin:var(--space-xl) 0 var(--space-sm);}
+.article-markdown h1{font-size:clamp(26px,3vw,38px);}.article-markdown h2{font-size:24px;}.article-markdown h3{font-size:19px;}
+.article-markdown p,.article-markdown ul,.article-markdown ol,.article-markdown blockquote{margin:0 0 var(--space-md);}.article-markdown li{margin-bottom:6px;}
+.article-markdown blockquote{border-left:4px solid var(--sc-red);background:var(--sc-surface);padding:var(--space-sm) var(--space-md);}.article-markdown pre{overflow:auto;background:#171717;color:#fff;padding:var(--space-md);border-radius:var(--radius-sm);}.article-markdown figure{margin:var(--space-lg) 0;text-align:center;}.article-markdown figure img{max-width:100%;height:auto;}.article-markdown figcaption{font-size:var(--text-sm);color:var(--sc-text-muted);}.article-markdown-table{overflow-x:auto;margin-bottom:var(--space-xl);}.article-markdown-table table{width:100%;border-collapse:collapse;font-size:var(--text-sm);}.article-markdown-table th{background:var(--sc-black);color:#fff;text-align:left;padding:var(--space-sm) var(--space-md);}.article-markdown-table td{padding:var(--space-sm) var(--space-md);border-bottom:1px solid var(--sc-border);}
 .article-why{background:var(--sc-surface);border-left:4px solid var(--sc-red);border-radius:var(--radius-md);padding:var(--space-md) var(--space-lg);margin-bottom:var(--space-xl);max-width:760px;}
 .article-why p{margin:0;font-size:var(--text-sm);line-height:1.6;color:var(--sc-text-muted);}
 
@@ -567,4 +572,3 @@ html{overflow-x:hidden;}
   .share-email-layout{grid-template-columns:1fr;}
   .share-email-frame{height:70vh;}
 }
-

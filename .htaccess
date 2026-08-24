@@ -34,8 +34,13 @@ Options -Indexes
   RewriteRule ^sitemap-articles\.xml$ public/sitemap.php?type=articles [L,QSA]
   RewriteRule ^sitemap-topics\.xml$ public/sitemap.php?type=topics [L,QSA]
 
-  # Requests already inside /public, /admin, or /uploads pass through untouched.
-  RewriteRule ^(public|admin|uploads|api)(/|$) - [L]
+  # The root DirectoryIndex points at /public, so explicitly select the
+  # standalone editor's own index when /art is opened.
+  RewriteRule ^art/?$ art/index.php [L,QSA]
+
+  # Requests already inside /public, /admin, /art, or /uploads pass through untouched.
+  # /art is the authenticated block-based article creator used by the CMS.
+  RewriteRule ^(public|admin|art|uploads|api)(/|$) - [L]
 
   # Homepage: the project root is a real directory, so it must be rewritten
   # before the "existing file/dir" skip or Apache will list the files instead.

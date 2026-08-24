@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth_user.php';
+require_once __DIR__ . '/../includes/article_markdown.php';
 
 $slug = trim($_GET['slug'] ?? '');
 if ($slug === '') redirect('index.php');
@@ -21,7 +22,9 @@ $stmt = db()->prepare('SELECT slug, title FROM articles WHERE is_published = 1 A
 $stmt->execute([$article['sort_order'], $article['id']]);
 $nextArticle = $stmt->fetch();
 
-$hasCover = !empty($article['image_url']);
+$heroImage = !empty($article['article_cover_url']) ? $article['article_cover_url'] : ($article['image_url'] ?? null);
+$hasCover = !empty($heroImage);
+$markdown = articleMarkdownContent($article);
 $commentError = null;
 $me = currentUser();
 
@@ -49,7 +52,7 @@ $pageTitle = $article['title'];
 $pageDescription = shareMetaDescription((string)($article['intro'] ?? ''), (string)($article['excerpt'] ?? ''));
 $pageOgType = 'article';
 $pageCanonical = articlePermalink($article['slug']);
-$pageOgImage = !empty($article['image_url']) ? mediaAbsUrl($article['image_url']) : defaultOgImageUrl();
+$pageOgImage = !empty($heroImage) ? mediaAbsUrl($heroImage) : defaultOgImageUrl();
 $pageJsonLd = [
     seoBreadcrumbList([
         ['name' => 'Home', 'url' => publicSiteUrl()],
@@ -87,7 +90,7 @@ include __DIR__ . '/partials_header.php';
 ?>
 
 <?php if ($hasCover): ?>
-<div class="article-hero-cover" style="background-image:url('<?= e(mediaSrc($article['image_url'])) ?>');">
+<div class="article-hero-cover" style="background-image:url('<?= e(mediaSrc($heroImage)) ?>');">
   <div class="article-hero-overlay">
     <div class="wrap">
       <a class="back-btn back-btn-light" href="articles">← Back to all articles</a>
@@ -128,6 +131,9 @@ include __DIR__ . '/partials_header.php';
   </form>
   <?php endif; ?>
 
+  <?php if ($markdown !== ''): ?>
+    <?php renderArticleMarkdown($markdown); ?>
+  <?php else: ?>
   <?php if ($article['why_text']): ?>
   <div class="article-why"><p><?= nl2br(e($article['why_text'])) ?></p></div>
   <?php endif; ?>
@@ -183,6 +189,7 @@ include __DIR__ . '/partials_header.php';
     <p>See this parameter in action, across every stage and environment, in the full interactive simulator.</p>
     <a href="<?= e($article['simulator_url']) ?>" target="_blank" rel="noopener"><?= e($article['simulator_label'] ?: 'Open the full live simulator') ?> →</a>
   </div>
+  <?php endif; ?>
   <?php endif; ?>
 
   <?php if ($prevArticle || $nextArticle): ?>

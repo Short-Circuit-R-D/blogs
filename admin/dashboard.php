@@ -55,7 +55,8 @@ include __DIR__ . '/partials_header.php';
 </div>
 
 <div class="quick-actions">
-  <a href="article/new" class="btn-primary">+ New Article</a>
+  <a href="article/new" class="btn-primary">+ New Article Details</a>
+  <a href="articles" class="btn-secondary">Open Article Creator</a>
   <a href="standard/new" class="btn-secondary">+ New Standard</a>
   <a href="tool/new" class="btn-secondary">+ New Tool</a>
   <a href="event/new" class="btn-secondary">+ New Event</a>

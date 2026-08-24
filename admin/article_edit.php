@@ -137,6 +137,9 @@ include __DIR__ . '/partials_header.php';
 <?php foreach ($errors as $err): ?><div class="alert"><?= e($err) ?></div><?php endforeach; ?>
 <?php if (isset($_GET['saved'])): ?><div class="alert-ok">Saved.</div><?php endif; ?>
 <?php if ($notifiedCount !== null): ?><div class="alert-ok">Sent to <?= (int)$notifiedCount ?> subscriber<?= $notifiedCount === 1 ? '' : 's' ?>.</div><?php endif; ?>
+<?php if ($id): ?>
+<div class="notify-box"><div><strong>Article content</strong><p class="hint" style="margin:2px 0 0;">The article body is edited as block-based Markdown in Article Creator.</p></div><a class="btn-secondary" href="../art/?article_id=<?= (int)$id ?>">Edit content</a></div>
+<?php endif; ?>
 
 <?php if ($id && $article['is_published']): ?>
 <div class="notify-box">
