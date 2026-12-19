@@ -8,14 +8,15 @@
  * @var array  $extraChipParams optional extra query params to preserve, e.g. ['type' => 'articles']
  */
 $extraChipParams = $extraChipParams ?? [];
+$category = $category ?? '';
 $currentUserRow  = currentUser();
-$chipLink = function (string $t) use ($basePath, $q, $extraChipParams) {
-    return $basePath . '?' . http_build_query(array_filter($extraChipParams + ['q' => $q, 'topic' => $t]));
+$chipLink = function (string $t) use ($basePath, $q, $category, $extraChipParams) {
+    return $basePath . '?' . http_build_query(array_filter($extraChipParams + ['q' => $q, 'category' => $category, 'topic' => $t]));
 };
-$returnUrl = $basePath . '?' . http_build_query(array_filter($extraChipParams + ['q' => $q, 'topic' => $topic]));
+$returnUrl = $basePath . '?' . http_build_query(array_filter($extraChipParams + ['q' => $q, 'category' => $category, 'topic' => $topic]));
 ?>
 <div class="topic-chip-row">
-  <a class="topic-chip<?= $topic === '' ? ' active' : '' ?>" href="<?= e($basePath . '?' . http_build_query(array_filter($extraChipParams + ['q' => $q]))) ?>">All Topics</a>
+  <a class="topic-chip<?= $topic === '' ? ' active' : '' ?>" href="<?= e($basePath . '?' . http_build_query(array_filter($extraChipParams + ['q' => $q, 'category' => $category]))) ?>">All Topics</a>
   <?php foreach ($topics as $t): $isActive = $topic === $t; $isFollowed = in_array($t, $followedTopics, true); ?>
     <span class="topic-chip-wrap">
       <a class="topic-chip<?= $isActive ? ' active' : '' ?>" href="<?= e($chipLink($t)) ?>"><?= e($t) ?></a>

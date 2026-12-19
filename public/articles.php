@@ -3,8 +3,9 @@ require_once __DIR__ . '/../includes/auth_user.php';
 
 $q     = trim($_GET['q'] ?? '');
 $topic = trim($_GET['topic'] ?? '');
+$category = trim($_GET['category'] ?? '');
 $page  = max(1, (int)($_GET['page'] ?? 1));
-$result = paginateArticles($q, $page, 12, $topic);
+$result = paginateArticles($q, $page, 12, $topic, $category);
 
 if (isset($_GET['partial'])) {
     header('Content-Type: application/json; charset=utf-8');
@@ -23,18 +24,23 @@ if (isset($_GET['partial'])) {
 }
 
 $topics         = getArticleTopics();
+$categories     = publicCategories();
+$categoryName   = '';
+foreach ($categories as $c) { if ($c['slug'] === $category) $categoryName = $c['name']; }
 $followedTopics = currentUser() ? getUserSubscribedTopics((int)currentUser()['id']) : [];
 $hasMore        = $result['page'] < $result['totalPages'];
 
-$pageTitle = $topic !== ''
+$pageTitle = $categoryName !== '' ? $categoryName . ' Lighting Articles' : ($topic !== ''
     ? $topic . ' Lighting Guides'
-    : 'Lighting Articles, Parameters & Standards Guides';
+    : 'Lighting Articles, Parameters & Standards Guides');
 $pageDescription = $topic !== ''
     ? 'Lighting articles and technical guides about ' . $topic . ' from Short Circuit Company.'
     : 'Browse lighting parameter explainers, EN 12464-1 guides, CRI, CCT, lux, UGR, and design articles from Short Circuit Company.';
-$pageCanonical = $topic !== ''
+$pageCanonical = $category !== '' && $categoryName !== ''
+    ? publicSiteUrl('articles?category=' . rawurlencode($category))
+    : ($topic !== ''
     ? publicSiteUrl('articles?topic=' . rawurlencode($topic))
-    : publicSiteUrl('articles');
+    : publicSiteUrl('articles'));
 $pageRobots = $q !== '' ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 $pageJsonLd = [[
     '@type' => 'CollectionPage',
@@ -59,25 +65,28 @@ include __DIR__ . '/partials_header.php';
   <div class="search-panel">
     <form method="get" action="articles" class="search-panel-form">
       <?php if ($topic !== ''): ?><input type="hidden" name="topic" value="<?= e($topic) ?>"><?php endif; ?>
+      <?php if ($category !== ''): ?><input type="hidden" name="category" value="<?= e($category) ?>"><?php endif; ?>
       <div class="search-input-pill">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search articles by keyword…" autofocus>
-        <?php if ($q !== ''): ?><a class="search-clear-x" href="<?= e('articles' . ($topic !== '' ? '?topic=' . urlencode($topic) : '')) ?>" title="Clear search">✕</a><?php endif; ?>
+        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search by title, category or any word in the article…" autofocus>
+        <?php if ($q !== ''): ?><a class="search-clear-x" href="<?= e('articles' . ($topic !== '' || $category !== '' ? '?' . http_build_query(array_filter(['topic' => $topic, 'category' => $category])) : '')) ?>" title="Clear search">✕</a><?php endif; ?>
       </div>
       <button type="submit" class="search-submit-btn">Search</button>
     </form>
 
     <?php
     $basePath = 'articles';
+    include __DIR__ . '/partials_category_chips.php';
     include __DIR__ . '/partials_topic_chips.php';
     ?>
   </div>
 
-  <?php if ($q !== '' || $topic !== ''): ?>
+  <?php if ($q !== '' || $topic !== '' || $category !== ''): ?>
     <p class="search-meta">
       <?= (int)$result['total'] ?> result<?= $result['total'] === 1 ? '' : 's' ?>
       <?= $q !== '' ? ' for "' . e($q) . '"' : '' ?>
-      <?= $topic !== '' ? ' in <strong>' . e($topic) . '</strong>' : '' ?>
+      <?= $category !== '' && $categoryName !== '' ? ' in category <strong>' . e($categoryName) . '</strong>' : '' ?>
+      <?= $topic !== '' ? ' in topic <strong>' . e($topic) . '</strong>' : '' ?>
       <a class="clear-search" href="articles">Clear all filters</a>
     </p>
   <?php endif; ?>
@@ -92,7 +101,8 @@ include __DIR__ . '/partials_header.php';
        data-page="<?= (int)$result['page'] ?>"
        data-has-more="1"
        data-q="<?= e($q) ?>"
-       data-topic="<?= e($topic) ?>">
+       data-topic="<?= e($topic) ?>"
+       data-category="<?= e($category) ?>">
     <div class="infinite-spinner" aria-hidden="true"></div>
     <p>Loading more articles…</p>
   </div>

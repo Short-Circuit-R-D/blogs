@@ -1,7 +1,10 @@
 <?php
 require_once __DIR__ . '/../includes/auth_user.php';
+require_once __DIR__ . '/../includes/community_content.php';
 
-$me = requirePermission('can_moderate_topics');
+requireCommunityTopics();                     // 404 while the Community switch is off
+$me = requireUserCan('topics.moderate');
+$meRoleName = userPrimaryRoleName((int)$me['id']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     userCsrfCheck();
@@ -17,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([
             $decidedStatus,
             $action === 'reject' ? $reason : null,
-            $me['name'] . ' (' . roleLabel($me['role']) . ')',
+            $me['name'] . ' (' . $meRoleName . ')',
             $id,
         ]);
         notifyTopicDecision($id, $decidedStatus, $reason ?: null);
@@ -38,7 +41,7 @@ include __DIR__ . '/partials_header.php';
 <div class="wrap section" style="border-top:none;">
   <p class="eyebrow">Community · Moderation</p>
   <h2 class="section-title">Pending Topics</h2>
-  <p class="section-sub">Signed in as <?= e($me['name']) ?> (<?= e(roleLabel($me['role'])) ?>). Approve or reject topics submitted by clients and employees before they go public.</p>
+  <p class="section-sub">Signed in as <?= e($me['name']) ?> (<?= e($meRoleName) ?>). Approve or reject topics submitted by clients and employees before they go public.</p>
 
   <?php if (!$pending): ?>
     <p class="hint">Nothing waiting for review right now.</p>
@@ -51,7 +54,7 @@ include __DIR__ . '/partials_header.php';
       <span class="hint">by <?= e($t['author_name']) ?> (<?= e($t['author_email']) ?>) · <?= e(date('M j, Y g:ia', strtotime($t['created_at']))) ?></span>
     </div>
     <h3><?= e($t['title']) ?></h3>
-    <p><?= nl2br(e($t['body'])) ?></p>
+    <?= renderUserMarkdown((string)$t['body']) ?>
     <div class="mod-card-actions">
       <form method="post">
         <input type="hidden" name="csrf" value="<?= e(userCsrfToken()) ?>">

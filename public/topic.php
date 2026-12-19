@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/auth_user.php';
+require_once __DIR__ . '/../includes/community_content.php';
+
+requireCommunityTopics();   // 404 while the Community switch is off
 
 $slug = trim($_GET['slug'] ?? '');
 if ($slug === '') redirect('topics.php');
@@ -15,10 +18,9 @@ if (!$topic) redirect('topics.php');
 $me = currentUser();
 $isOwner = $me && (int)$me['id'] === (int)$topic['user_id'];
 
-// Only the author or a moderator/admin may view a topic that isn't approved yet.
+// Only the author or someone who may moderate topics can view a topic that isn't approved yet.
 if ($topic['status'] !== 'approved' && !$isOwner) {
-    $full = $me ? currentUserFull() : null;
-    if (!$full || !roleCan($full['role'], 'can_moderate_topics')) {
+    if (!publicCan('topics.moderate')) {
         http_response_code(404);
         die('Topic not found.');
     }
@@ -26,8 +28,7 @@ if ($topic['status'] !== 'approved' && !$isOwner) {
 
 require_once __DIR__ . '/../includes/seo.php';
 $pageTitle = $topic['title'];
-$plain = trim(preg_replace('/\s+/', ' ', strip_tags((string)$topic['body'])));
-$pageDescription = function_exists('mb_substr') ? mb_substr($plain, 0, 180) : substr($plain, 0, 180);
+$pageDescription = markdownPlainText((string)$topic['body'], 180);
 $pageOgType = 'article';
 $pageCanonical = topicPermalink($topic['slug']);
 if ($topic['status'] !== 'approved') {
@@ -71,6 +72,7 @@ include __DIR__ . '/partials_header.php';
   <h1 class="headline"><?= e($topic['title']) ?></h1>
   <p class="hint">by <?= e($topic['author_name']) ?> · <?= e(date('M j, Y', strtotime($topic['created_at']))) ?></p>
   <div class="divider"></div>
-  <div class="article-intro"><?= nl2br(e($topic['body'])) ?></div>
+  <?= renderUserMarkdown((string)$topic['body']) ?>
+  <?php if ($isOwner && publicCan('topics.update_own')): ?><p class="hint" style="margin-top:var(--space-lg);"><a href="topic_new.php?id=<?= (int)$topic['id'] ?>">Edit this topic</a></p><?php endif; ?>
 </div>
 <?php include __DIR__ . '/partials_footer.php'; ?>

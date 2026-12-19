@@ -10,7 +10,15 @@ require_once __DIR__ . '/../includes/auth_user.php';
 require_once __DIR__ . '/../includes/seo.php';
 $navUser = currentUser();
 $navUserFull = $navUser ? currentUserFull() : null;
-$navCanModerate = $navUserFull && roleCan($navUserFull['role'], 'can_moderate_topics');
+$navCurrent = basename($_SERVER['SCRIPT_NAME'] ?? '');
+$navTopicsOn = communityTopicsEnabled();
+$navCanModerate = $navTopicsOn && $navUserFull && userCan((int)$navUserFull['id'], 'topics.moderate');
+$navCanWrite = communityArticlesEnabled() && $navUserFull && userCan((int)$navUserFull['id'], 'articles.create');
+$navInitial = '';
+if ($navUser) {
+    $__ns = trim((string)($navUser['name'] ?? ''));
+    $navInitial = function_exists('mb_substr') ? mb_substr($__ns, 0, 1) : substr($__ns, 0, 1);
+}
 
 $ogTitle = seoFullTitle($pageTitle ?? 'Lighting Technical Data');
 $ogDescription = $pageDescription ?? seoDefaultDescription();
@@ -70,36 +78,67 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
 <script type="application/ld+json"><?= seoJsonLd($jsonLdNodes) ?></script>
 <?= seoMarketingHeadHtml() ?>
 <link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/site-fixes.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/site-fixes.css') ?>">
 </head>
 <body>
-<div class="header">
+<header class="header">
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">
         <span></span><span></span><span></span>
       </button>
-      <a class="header-logo" href="index.php"><img src="https://shortcircuit.company/assets/img/logo-dark.svg" alt="Short Circuit Company"></a>
-      <nav class="main-nav" id="mainNav">
-        <a href="articles">Articles</a>
-        <a href="topics">Community</a>
-        <a href="search">Search</a>
-        <a href="contact">Contact</a>
-        <?php if ($navCanModerate): ?><a href="moderate">Moderate</a><?php endif; ?>
-        <?php if ($navUserFull && in_array($navUserFull['role'] ?? '', ['employee', 'leader', 'admin'], true)): ?>
-          <a href="account">Staff</a>
+      <a class="header-logo" href="./" aria-label="Short Circuit Company — Home"><img src="https://shortcircuit.company/assets/img/logo-dark.svg" alt="Short Circuit Company"></a>
+      <nav class="main-nav" id="mainNav" aria-label="Primary navigation">
+        <div class="mobile-nav-head">
+          <img src="https://shortcircuit.company/assets/img/logo-dark.svg" alt="Short Circuit Company">
+          <button type="button" class="mobile-nav-close" id="navCloseBtn" aria-label="Close menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <a href="articles"<?= in_array($navCurrent, ['articles.php', 'article.php'], true) ? ' class="active" aria-current="page"' : '' ?>>Articles</a>
+        <?php if ($navTopicsOn): ?>
+          <a href="topics"<?= in_array($navCurrent, ['topics.php', 'topic.php', 'topic_new.php'], true) ? ' class="active" aria-current="page"' : '' ?>>Community</a>
         <?php endif; ?>
+        <a href="search"<?= $navCurrent === 'search.php' ? ' class="active" aria-current="page"' : '' ?>>Search</a>
+        <a href="contact"<?= $navCurrent === 'contact.php' ? ' class="active" aria-current="page"' : '' ?>>Contact</a>
+        <?php if ($navCanWrite): ?>
+          <a href="article_new" class="nav-link-write<?= $navCurrent === 'article_new.php' ? ' active' : '' ?>"<?= $navCurrent === 'article_new.php' ? ' aria-current="page"' : '' ?>>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            Write
+          </a>
+        <?php endif; ?>
+        <?php if ($navCanModerate): ?>
+          <a href="moderate"<?= $navCurrent === 'moderate.php' ? ' class="active" aria-current="page"' : '' ?>>Moderate</a>
+        <?php endif; ?>
+        <div class="mobile-nav-foot">
+          <?php if ($navUser): ?>
+            <a href="account" class="mobile-nav-btn"><?= e($navUser['name']) ?></a>
+            <a href="logout" class="mobile-nav-btn mobile-nav-btn-ghost">Log out</a>
+          <?php else: ?>
+            <a href="subscribe" class="mobile-nav-btn mobile-nav-btn-red">Subscribe Free</a>
+            <a href="login" class="mobile-nav-btn mobile-nav-btn-ghost">Log In</a>
+          <?php endif; ?>
+        </div>
       </nav>
     </div>
     <div class="header-right">
-      <span class="header-tag">Lighting Standards · Technical Reference</span>
+      <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle color theme" title="Toggle dark / light mode">
+        <svg class="theme-ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="theme-ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <span class="theme-label-dark">Dark</span>
+        <span class="theme-label-light">Light</span>
+      </button>
       <?php if ($navUser): ?>
-        <a class="nav-account" href="account"><?= e($navUser['name']) ?></a>
+        <a class="nav-account nav-account-user<?= $navCurrent === 'account.php' ? ' active' : '' ?>" href="account" title="<?= e($navUser['name']) ?> — My Account"<?= $navCurrent === 'account.php' ? ' aria-current="page"' : '' ?>>
+          <span class="nav-avatar" aria-hidden="true"><?= e($navInitial) ?></span>
+          <span class="nav-account-name"><?= e($navUser['name']) ?></span>
+        </a>
       <?php else: ?>
-        <a class="nav-cta" href="subscribe">Subscribe</a>
-        <a class="nav-account" href="login">Log In</a>
+        <a class="nav-account<?= in_array($navCurrent, ['login.php', 'sc-login.php'], true) ? ' active' : '' ?>" href="login">Log In</a>
+        <a class="nav-cta<?= $navCurrent === 'subscribe.php' ? ' active' : '' ?>" href="subscribe">Subscribe</a>
       <?php endif; ?>
-      <button class="theme-btn" id="themeToggle">🌙 Dark</button>
     </div>
   </div>
-</div>
+  <div class="read-progress" id="readProgress" aria-hidden="true"></div>
+</header>
 <div class="nav-backdrop" id="navBackdrop" hidden></div>

@@ -1,16 +1,23 @@
-// Theme toggle
+// Theme toggle (icon & label swap via body.dark CSS)
 (function () {
   const btn = document.getElementById('themeToggle');
   const saved = localStorage.getItem('sc-theme');
+  function syncAria(isDark) {
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
   if (saved === 'dark') {
     document.body.classList.add('dark');
-    if (btn) btn.textContent = '☀ Light';
+    syncAria(true);
+  } else {
+    syncAria(false);
   }
   if (btn) {
     btn.addEventListener('click', () => {
       const isDark = document.body.classList.toggle('dark');
       localStorage.setItem('sc-theme', isDark ? 'dark' : 'light');
-      btn.textContent = isDark ? '☀ Light' : '🌙 Dark';
+      syncAria(isDark);
     });
   }
 })();
@@ -68,7 +75,51 @@ document.addEventListener('DOMContentLoaded', () => {
   initProfessionOther();
   initMobileNav();
   initShareBars(document);
+  initReadProgress();
+  initPasswordToggles();
+  initCharCounters();
 });
+
+function initPasswordToggles() {
+  document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById(btn.getAttribute('data-pw-toggle'));
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+  });
+}
+
+function initCharCounters() {
+  document.querySelectorAll('[data-char-counter]').forEach((ta) => {
+    const out = document.getElementById(ta.getAttribute('data-char-counter'));
+    if (!out) return;
+    const max = parseInt(ta.getAttribute('maxlength') || '0', 10);
+    const update = () => {
+      out.textContent = max ? `${ta.value.length.toLocaleString()} / ${max.toLocaleString()}` : `${ta.value.length.toLocaleString()}`;
+    };
+    ta.addEventListener('input', update);
+    update();
+  });
+}
+
+function initReadProgress() {
+  const bar = document.getElementById('readProgress');
+  const article = document.querySelector('.article-markdown');
+  if (!bar || !article) return;
+
+  function update() {
+    const rect = article.getBoundingClientRect();
+    const total = Math.max(1, article.offsetHeight - window.innerHeight * 0.55);
+    const done = Math.min(total, Math.max(0, -rect.top + 80));
+    bar.style.width = ((done / total) * 100).toFixed(2) + '%';
+  }
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update, { passive: true });
+  update();
+}
 
 function initInfiniteArticles() {
   const sentinel = document.getElementById('articlesSentinel');
@@ -80,6 +131,7 @@ function initInfiniteArticles() {
   let loading = false;
   const q = sentinel.dataset.q || '';
   const topic = sentinel.dataset.topic || '';
+  const category = sentinel.dataset.category || '';
 
   const observer = new IntersectionObserver((entries) => {
     if (!entries[0] || !entries[0].isIntersecting) return;
@@ -95,6 +147,7 @@ function initInfiniteArticles() {
     const params = new URLSearchParams({ partial: '1', page: String(next) });
     if (q) params.set('q', q);
     if (topic) params.set('topic', topic);
+    if (category) params.set('category', category);
 
     fetch('articles?' + params.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then((res) => res.json())
@@ -206,6 +259,7 @@ function initProfessionOther() {
 
 function initMobileNav() {
   const toggle = document.getElementById('navToggle');
+  const closeBtn = document.getElementById('navCloseBtn');
   const nav = document.getElementById('mainNav');
   const backdrop = document.getElementById('navBackdrop');
   if (!toggle || !nav) return;
@@ -229,6 +283,7 @@ function initMobileNav() {
   toggle.addEventListener('click', () => {
     nav.classList.contains('is-open') ? close() : open();
   });
+  if (closeBtn) closeBtn.addEventListener('click', close);
   if (backdrop) backdrop.addEventListener('click', close);
   nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });

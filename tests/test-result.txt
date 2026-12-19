@@ -1,0 +1,188 @@
+Short Circuit articles platform: self test for updates 5, 5b and 6
+Date: 2026-11-14 19:31:05   PHP 8.2.12   OS Windows
+
+=== 1. Environment and files ===
+[PASS] PHP 7.4 or newer  (8.2.12)
+[PASS] PHP extension pdo_mysql
+[PASS] PHP extension mbstring
+[PASS] PHP extension json
+[PASS] file exists: includes/permissions.php
+[PASS] file exists: includes/auth_user.php
+[PASS] file exists: includes/article_workflow.php
+[PASS] file exists: includes/community_content.php
+[PASS] file exists: includes/sitemap_build.php
+[PASS] file exists: includes/settings.php
+[PASS] file exists: public/topics.php
+[PASS] file exists: public/topic.php
+[PASS] file exists: public/topic_new.php
+[PASS] file exists: public/moderate.php
+[PASS] file exists: public/article_new.php
+[PASS] file exists: public/account.php
+[PASS] file exists: public/upload_image.php
+[PASS] file exists: public/partials_header.php
+[PASS] file exists: admin/article_submissions.php
+[PASS] file exists: db/migration_029_community_permissions.sql
+[PASS] update 6 stylesheet present
+[PASS] art/articles folder is writable
+
+=== 2. Code checks (reading the files) ===
+[PASS] public/topics.php contains requireCommunityTopics
+[PASS] public/topic.php contains requireCommunityTopics
+[PASS] public/topic.php contains publicCan('topics.moderate')
+[PASS] public/topic_new.php contains requireCommunityTopics
+[PASS] public/topic_new.php contains requireUserCan('topics.create')
+[PASS] public/topic_new.php contains 'topics.publish'
+[PASS] public/moderate.php contains requireCommunityTopics
+[PASS] public/moderate.php contains requireUserCan('topics.moderate')
+[PASS] public/article_new.php contains requireCommunityArticles
+[PASS] public/article_new.php contains requireUserCan('articles.create')
+[PASS] public/article_new.php contains awSubmitNew
+[PASS] public/article_new.php contains category_id
+[PASS] public/account.php contains 'topics.create'
+[PASS] public/account.php contains 'articles.create'
+[PASS] public/upload_image.php contains communityTopicsEnabled
+[PASS] public/upload_image.php contains communityArticlesEnabled
+[PASS] public/partials_header.php contains communityTopicsEnabled
+[PASS] admin/article_submissions.php contains awApprove
+[PASS] admin/article_submissions.php contains awDecide
+[PASS] admin/article_submissions.php contains article_revisions
+[PASS] includes/permissions.php contains function publicUserId
+[PASS] includes/article_workflow.php contains Choose a category before publishing
+[PASS] no public page or review screen still uses the legacy permission code
+
+=== 3. Database ===
+[INFO] database: tech_data
+[PASS] table articles exists
+[PASS] table article_revisions exists
+[PASS] table article_reviews exists
+[PASS] table article_categories exists
+[PASS] table categories exists
+[PASS] table users exists
+[PASS] table roles exists
+[PASS] table permissions exists
+[PASS] table role_grants exists
+[PASS] table user_roles exists
+[PASS] table user_overrides exists
+[PASS] table site_settings exists
+[PASS] column articles.status exists
+[PASS] column articles.live_revision_id exists
+[PASS] column articles.published_at exists
+[PASS] column articles.markdown_path exists
+[PASS] column users.legacy_admin_id exists
+[PASS] awReady() says the review pipeline is ready
+[PASS] permission topics.create exists
+[PASS] permission topics.update_own exists
+[PASS] permission topics.moderate exists
+[PASS] permission topics.publish exists
+[PASS] permission articles.create exists
+[PASS] permission articles.update_own exists
+[PASS] permission articles.publish exists
+[PASS] permission articles.review exists
+[PASS] every site account has a role
+[PASS] at least one active category exists (needed to submit articles)  (5 active)
+[WARN] 1 published article(s) have no category  -> Admin > article_taxonomy > filter "needs categories"
+
+=== 4. Who can do what (permission engine) ===
+columns: t.create t.update_own t.moderate t.publish a.create a.update_own a.publish a.review   (1 = allowed)
+  #1   admin              super_admin            1 1 1 1 1 1 1 1
+[PASS] admin (super_admin) matches the test sheet
+  #2   Bakr               super_admin            1 1 1 1 1 1 1 1
+[PASS] Bakr (super_admin) matches the test sheet
+  #3   Omar Nabil         editor                 1 1 0 0 1 1 1 1
+[PASS] Omar Nabil (editor) matches the test sheet
+  #4   Dr. Mona Adel      reviewer               0 0 0 0 0 0 0 1
+[PASS] Dr. Mona Adel (reviewer) matches the test sheet
+  #5   Sara Hassan        author                 1 1 0 0 1 1 0 0
+[PASS] Sara Hassan (author) matches the test sheet
+  #6   Layla Hassan       client                 1 0 0 0 0 0 0 0
+[PASS] Layla Hassan (client) matches the test sheet
+  #7   Khaled Samir       author                 1 1 0 0 1 1 0 0
+[PASS] Khaled Samir (author) matches the test sheet
+  #8   Nour Ali           author                 1 1 0 0 1 1 0 0
+[PASS] Nour Ali (author) matches the test sheet
+[PASS] an unknown permission slug is denied
+[PASS] a per-person DENY beats the role
+[PASS] after removing the deny the permission is back
+
+=== 5. Which person is acting (B4a) ===
+[PASS] nobody signed in: no user id
+[PASS] public sign-in only: resolves the public user
+[PASS] dashboard session only: resolves the staff user, no public user
+[PASS] both sessions: the dashboard session wins
+[PASS] dashboard session with no linked user never falls back to the public user
+
+=== 6. Article workflow (submit, review, publish) with test articles ===
+[PASS] A: author submits a new article
+[PASS] A: article is hidden and waiting (is_published 0, status pending_review)
+[PASS] A: revision 1 is the initial pending version
+[PASS] A: publishing without a category is REFUSED  (Choose a category before publishing.)
+[PASS] A: still hidden after the refused publish
+[PASS] A: no article file was written by the refused publish
+[PASS] B: another person cannot edit the author's submission
+[PASS] C: author resubmits with a category
+[PASS] C: exactly one primary category row was saved
+[PASS] D: reviewer approves and publishes
+[PASS] D: article is live (is_published 1, status published)
+[PASS] D: live_revision_id points to the approved revision
+[PASS] D: published_at is set
+[PASS] D: revision is approved with a decision time
+[PASS] D: markdown file exists and has the text  (art/articles/zz-selftest-a-193106-10.md)
+[PASS] D: one review row (approved, with the reviewer and note)
+[PASS] D: the article is visible to the public query
+[PASS] D: approving twice is harmless (no second review row)
+[PASS] D: an approved version cannot be rejected afterwards
+[PASS] E: second article submitted with a category
+[PASS] E: reviewer requests changes
+[PASS] E: article and revision both show changes_requested
+[PASS] E: the author can read the reviewer note
+[PASS] E: author edits and resubmits after changes were requested
+[PASS] E: it is back in the queue (pending / pending_review)
+[PASS] E: reviewer rejects it
+[PASS] E: a rejected article cannot be edited again (final)
+[PASS] E: a rejected article is not public
+[PASS] F: third article submitted with a category
+[PASS] F: auto-publish (no reviewer) publishes it
+[PASS] F: auto-publish writes no review row
+[PASS] F: fourth article submitted with NO category
+[PASS] F: auto-publish cannot skip the category
+[PASS] F: approving a version that does not exist fails cleanly
+
+=== 7. The two switches and the sitemap (B4b) ===
+[INFO] starting values: topics ON, articles ON
+[PASS] turn topics ON
+[PASS] communityTopicsEnabled() is true
+[PASS] pages sitemap lists the Community page
+[PASS] turn topics OFF
+[PASS] communityTopicsEnabled() is false
+[PASS] topics sitemap is empty
+[PASS] pages sitemap no longer lists the Community page
+[PASS] main sitemap has no topics URLs
+[PASS] turn articles OFF: communityArticlesEnabled() is false
+[PASS] both settings are back to their starting values
+
+=== 8. Real pages over HTTP (needs Apache running), base http://localhost/blogs-developing ===
+[PASS] robots.txt answers 200  (HTTP 200)
+[PASS] articles list opens (200)  (HTTP 200)
+[PASS] topics list opens when Community is ON (200)  (HTTP 200)
+[PASS] login page opens (200)  (HTTP 200)
+[PASS] article form sends a signed-out visitor to login (302)  (HTTP 302 /blogs-developing/login.php)
+[PASS] moderation page sends a signed-out visitor to login (302)  (HTTP 302)
+[PASS] robots.txt lists the topics sitemap when ON
+[PASS] topics sitemap opens when ON (200)  (HTTP 200)
+[PASS] main sitemap opens (200)  (HTTP 200)
+[PASS] Community OFF: topics list returns 404  (HTTP 404)
+[PASS] Community OFF: single topic returns 404  (HTTP 404)
+[PASS] Community OFF: new topic form returns 404  (HTTP 404)
+[PASS] Community OFF: moderation page returns 404  (HTTP 404)
+[PASS] Community OFF: topics sitemap returns 404  (HTTP 404)
+[PASS] Community OFF: robots.txt no longer lists the topics sitemap
+[PASS] Community OFF: articles list still works (200)  (HTTP 200)
+[PASS] Articles OFF: article form returns 404  (HTTP 404)
+[PASS] Articles OFF: topics still work (200)  (HTTP 200)
+[INFO] both settings restored to their starting values
+
+Reminder: this run created and removed its own "ZZ SelfTest" articles. If a crash left any behind, delete them in Admin > Articles.
+
+============================================================
+RESULT: 151 passed, 0 failed, 1 warnings
+ALL CHECKS PASSED

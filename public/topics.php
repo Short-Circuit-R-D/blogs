@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/auth_user.php';
 
+requireCommunityTopics();   // 404 while the Community switch is off
+
 $category = trim($_GET['category'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 12;
@@ -63,7 +65,7 @@ include __DIR__ . '/partials_header.php';
   <?php endif; ?>
 
   <?php if (!$topics): ?>
-    <p class="hint">No topics yet<?= $category ? ' in ' . e($category) : '' ?>. <?= currentUser() ? '<a href="topic_new.php">Be the first to post one.</a>' : '<a href="login.php">Log in</a> to post one.' ?></p>
+    <p class="hint">No topics yet<?= $category ? ' in ' . e($category) : '' ?>. <?= currentUser() ? (publicCan('topics.create') ? '<a href="topic_new.php">Be the first to post one.</a>' : '') : '<a href="login.php">Log in</a> to post one.' ?></p>
   <?php else: ?>
   <div class="my-topics-list">
     <?php foreach ($topics as $t): ?>

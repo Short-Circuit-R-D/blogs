@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan('topics.moderate');
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 $topic = ['id' => 0, 'user_id' => 0, 'title' => '', 'category' => 'General', 'body' => '', 'status' => 'approved', 'reject_reason' => ''];

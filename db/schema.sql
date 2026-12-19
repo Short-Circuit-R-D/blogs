@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS topic_subscriptions (
 -- ---------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS articles (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  uuid CHAR(36) DEFAULT NULL,
   slug VARCHAR(80) NOT NULL UNIQUE,
   tag VARCHAR(40) NOT NULL DEFAULT 'Topic',
   icon VARCHAR(40) NOT NULL DEFAULT 'standard',
@@ -136,6 +137,7 @@ CREATE TABLE IF NOT EXISTS articles (
   view_count INT UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_articles_uuid (uuid),
   FULLTEXT KEY ft_articles_search (title, excerpt, intro, tag)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -150,6 +152,19 @@ CREATE TABLE IF NOT EXISTS article_comments (
   KEY idx_article_comments (article_id, created_at),
   CONSTRAINT fk_comment_article FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE,
   CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Related articles (two-way: every link is stored as two mirrored rows). See migration_018.
+CREATE TABLE IF NOT EXISTS article_links (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  article_id INT UNSIGNED NOT NULL,
+  related_article_id INT UNSIGNED NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_article_pair (article_id, related_article_id),
+  KEY idx_related (related_article_id),
+  CONSTRAINT fk_link_a FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE,
+  CONSTRAINT fk_link_b FOREIGN KEY (related_article_id) REFERENCES articles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Recommended-range table rows shown inside an article (Stage / Environment / Range / Notes)

@@ -429,7 +429,7 @@ MD,
                 ],
             ],
             '/articles' => oasCrudCollection('Articles', 'articles', 'Article', 'ArticleWrite', $pageQPub, [
-                'createDescription' => 'Create an article. `slug` is generated from `title` if omitted. Optional `ranges[]` replaces the recommended-range table.',
+                'createDescription' => 'Create an article. `slug` is generated from `title` if omitted (a slug shaped like a UUID is rejected). A read-only `uuid` is assigned automatically. Optional `ranges[]` replaces the recommended-range table; optional `related_ids[]` sets the two-way related articles (max 6).',
             ]),
             '/articles/{id}' => oasCrudItem('Articles', 'articles', 'Article', 'ArticleWrite', $idParam),
             '/articles/{id}/ranges' => [
@@ -970,6 +970,13 @@ function apiOpenApiComponents(): array
                         'description' => 'On create, optional. On update, if present, replaces all range rows.',
                         'items' => oasRef('ArticleRangeWrite'),
                     ],
+                    'related_ids' => [
+                        'type' => 'array',
+                        'maxItems' => 6,
+                        'description' => 'Ids of related articles, in display order. On update, if present, replaces the whole list (send [] to clear). Links are two-way: the other articles list this one too. Self-links, unknown ids and more than 6 are rejected (422).',
+                        'items' => ['type' => 'integer'],
+                        'example' => [3, 7],
+                    ],
                 ],
                 'example' => [
                     'title' => 'Colour rendering (CRI)',
@@ -992,12 +999,28 @@ function apiOpenApiComponents(): array
                         'type' => 'object',
                         'properties' => [
                             'id' => ['type' => 'integer'],
+                            'uuid' => ['type' => 'string', 'format' => 'uuid', 'readOnly' => true, 'nullable' => true, 'description' => 'Permanent public identifier (version 4). Set once on create and never changed; opens /a/{uuid}, which 301-redirects to /article/{slug} while the article is published.'],
                             'notified_at' => $dt,
                             'created_at' => $dt,
                             'updated_at' => $dt,
                             'view_count' => ['type' => 'integer', 'readOnly' => true, 'description' => 'Unique device views.'],
                             'ranges' => ['type' => 'array', 'items' => oasRef('ArticleRange')],
                             'comments' => ['type' => 'array', 'items' => oasRef('ArticleComment')],
+                            'related' => [
+                                'type' => 'array',
+                                'readOnly' => true,
+                                'description' => 'Related articles in display order (drafts included in this admin API). Set it with related_ids.',
+                                'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'id' => ['type' => 'integer'],
+                                        'uuid' => ['type' => 'string', 'format' => 'uuid', 'nullable' => true],
+                                        'slug' => ['type' => 'string'],
+                                        'title' => ['type' => 'string'],
+                                        'is_published' => ['type' => 'boolean'],
+                                    ],
+                                ],
+                            ],
                         ],
                     ],
                     oasRef('ArticleWrite'),

@@ -1,6 +1,9 @@
-# .env
+.env
+**/.env
+
 storage/logs/*.log
 storage/logs/geo-cache.json
-
 zip/
 zips/.env
+zips/ 
+*.zip 

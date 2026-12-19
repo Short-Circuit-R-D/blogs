@@ -13,6 +13,9 @@ $hasCover = !empty($a['image_url']);
     <div class="card-banner card-banner-typographic"><span class="card-tag"><?= e($a['tag']) ?></span><span class="card-banner-glyph"><?= iconSvg($a['icon']) ?></span></div>
   <?php endif; ?>
   <div class="card-body">
+    <?php if (!empty($a['categories'])): ?>
+      <div class="cat-pills"><?php foreach ($a['categories'] as $c): ?><a class="cat-pill" href="<?= e('articles?' . http_build_query(['category' => $c['slug']])) ?>"><?= e($c['name']) ?></a><?php endforeach; ?></div>
+    <?php endif; ?>
     <h3><?= e($a['title']) ?></h3>
     <p><?= e($a['excerpt']) ?></p>
     <div class="card-meta"><?php renderViewCount((int)($a['view_count'] ?? 0), true); ?></div>
