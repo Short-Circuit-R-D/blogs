@@ -15,6 +15,7 @@ header('Cache-Control: no-store');
 
 $o = $_SESSION['oidc'] ?? null;
 unset($_SESSION['oidc']);                       // one use only
+$GLOBALS['oidc_purpose'] = (is_array($o) && ($o['purpose'] ?? '') === 'admin') ? 'admin' : '';   // errors go back to the right login page
 
 if (!is_array($o) || empty($o['state']) || (time() - (int)($o['at'] ?? 0)) > 600) {
     oidcFail('Your sign-in took too long or was started in a different browser. Please try again.', 'no valid state in session');
@@ -48,6 +49,16 @@ if (empty($claims['email']) || (!isset($claims['idp_roles']) && in_array('idp_ro
     if (isset($userinfo['sub']) && $userinfo['sub'] !== $claims['sub']) $userinfo = [];   // never mix in another person's data
 }
 $identity = oidcIdentity($claims, $userinfo);
+
+// Started from the dashboard login (admin/oidc_login): match a CMS admin account, never create or change anyone.
+if ($GLOBALS['oidc_purpose'] === 'admin') {
+    require_once __DIR__ . '/../includes/oidc_admin.php';
+    $adm = oidcAdminSignIn($identity, $cfg);
+    if (!$adm['ok']) oidcFail($adm['error'], 'admin: ' . $adm['detail'] . ' (' . $identity['email'] . ')');
+    oidcAdminStartSession($adm['admin'], $adm['linked_id'], !empty($ex['tokens']['id_token']) ? (string)$ex['tokens']['id_token'] : null);
+    oidcLog('ok', 'admin=' . (int)$adm['admin']['id'] . ' ' . $identity['email']);
+    redirect(appRootBase() . '/admin/dashboard.php');
+}
 
 $found = oidcFindOrCreateUser($identity, $cfg);
 if (!$found['ok']) oidcFail($found['error'], 'user: ' . $found['error'] . ' (' . $identity['email'] . ')');

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/partials_icons.php';
+require_once __DIR__ . '/../includes/oidc_admin.php';
 
 if (currentAdmin()) {
     redirect('dashboard.php');
@@ -9,6 +10,10 @@ if (currentAdmin()) {
 $error = null;
 $okMsg = $_SESSION['flash_login_ok'] ?? null;
 unset($_SESSION['flash_login_ok']);
+if (!empty($_SESSION['oidc_admin_error'])) {      // failed Short Circuit account sign-in (shown once)
+    $error = (string)$_SESSION['oidc_admin_error'];
+    unset($_SESSION['oidc_admin_error']);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
@@ -112,6 +117,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </label>
 
       <button type="submit" class="login-submit"><?= adminIcon('arrow-right', 15) ?> Sign In to Dashboard</button>
+
+      <?php if (oidcAdminEnabled()): ?>
+        <div class="login-divider"><span>or</span></div>
+        <a class="login-submit login-sso" href="oidc_login">
+          <?= adminIcon('roles', 15) ?> <?= e(oidcConfig()['label']) ?>
+        </a>
+      <?php endif; ?>
 
       <div class="login-meta-row">
         <a href="forgot">Forgot password?</a>
