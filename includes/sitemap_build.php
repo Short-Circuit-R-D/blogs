@@ -3,6 +3,14 @@
  * Build sitemap XML for the public blog.
  */
 
+require_once __DIR__ . '/settings.php';
+
+/** The Community pages are off (dashboard setting community.topics_enabled): no topics URLs in any sitemap. */
+function sitemapTopicsOn(): bool
+{
+    return settingBool('community.topics_enabled', true);
+}
+
 function sitemapNow(): string
 {
     return gmdate('Y-m-d\TH:i:s+00:00');
@@ -44,7 +52,9 @@ function sitemapCollect(string $type): array
     if ($type === 'pages' || $type === 'all') {
         $add(publicSiteUrl(), $now, 'daily', '1.0');
         $add(publicSiteUrl('articles'), $now, 'daily', '0.9');
-        $add(publicSiteUrl('topics'), $now, 'daily', '0.8');
+        if (sitemapTopicsOn()) {
+            $add(publicSiteUrl('topics'), $now, 'daily', '0.8');
+        }
         $add(publicSiteUrl('search'), $now, 'weekly', '0.5');
         $add(publicSiteUrl('subscribe'), $now, 'monthly', '0.6');
         $add(publicSiteUrl('contact'), $now, 'monthly', '0.6');
@@ -65,7 +75,7 @@ function sitemapCollect(string $type): array
                 $add(eventPermalink((int)$ev['id']), sitemapStamp($ev['created_at'] ?? null), 'monthly', '0.5');
             }
         }
-        if ($type === 'topics' || $type === 'all') {
+        if (($type === 'topics' || $type === 'all') && sitemapTopicsOn()) {
             $topics = db()->query(
                 "SELECT slug, updated_at, created_at FROM discussion_topics WHERE status = 'approved' ORDER BY created_at DESC"
             )->fetchAll();
@@ -91,8 +101,11 @@ function sitemapWriteFiles(): void
         'sitemap.xml' => sitemapXmlFor('all'),
         'sitemap-pages.xml' => sitemapXmlFor('pages'),
         'sitemap-articles.xml' => sitemapXmlFor('articles'),
-        'sitemap-topics.xml' => sitemapXmlFor('topics'),
     ];
+    $topicsOn = sitemapTopicsOn();
+    if ($topicsOn) {
+        $files['sitemap-topics.xml'] = sitemapXmlFor('topics');
+    }
     $root = dirname(__DIR__);
     foreach ([$root, $root . DIRECTORY_SEPARATOR . 'public'] as $dir) {
         if (!is_dir($dir)) {
@@ -100,6 +113,13 @@ function sitemapWriteFiles(): void
         }
         foreach ($files as $name => $xml) {
             @file_put_contents($dir . DIRECTORY_SEPARATOR . $name, $xml);
+        }
+        if (!$topicsOn) {
+            // Community is switched off: do not leave an old topics sitemap lying around.
+            $stale = $dir . DIRECTORY_SEPARATOR . 'sitemap-topics.xml';
+            if (is_file($stale)) {
+                @unlink($stale);
+            }
         }
     }
 }

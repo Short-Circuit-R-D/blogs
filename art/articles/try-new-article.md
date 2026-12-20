@@ -6,7 +6,7 @@
 
 paragraph
 
-![logo-dark](uploads/sergey-zolkin-m9qMoh-scfE-unsplash-905c6612.jpg){width=90}
+![logo-dark](articles/sergey-zolkin-m9qMoh-scfE-unsplash-905c6612.jpg){width=90}
 
 | aa | bb 2 | cc 3 | dd 4 |
 | --- | --- | --- | --- |

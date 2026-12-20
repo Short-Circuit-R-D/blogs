@@ -19,20 +19,104 @@ function articleMarkdownContent(array $article): string
     return ($path && is_file($path)) ? (string)file_get_contents($path) : '';
 }
 
+/**
+ * Turn an image path from a Markdown file into a safe public URL, or null.
+ *
+ * Accepted:
+ *  - http(s) URLs (used as-is)
+ *  - editor uploads stored relative to the public uploads root:
+ *      "articles/name.jpg"            (current format)
+ *      "uploads/articles/name.jpg"    (also accepted)
+ *      "uploads/name.jpg"             (legacy editor format -> articles/)
+ * Anything else (javascript:, data:, protocol-relative, "..", odd characters,
+ * non-image extensions) returns null and is NOT rendered as an image.
+ */
+function articleMarkdownImageSrc(string $url): ?string
+{
+    $url = trim(htmlspecialchars_decode($url, ENT_QUOTES));
+    if ($url === '') {
+        return null;
+    }
+    if (preg_match('#^https?://[^\s]+$#i', $url)) {
+        return $url;
+    }
+    // Any other scheme (javascript:, data:, file:, ...) or protocol-relative URL.
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $url) || str_starts_with($url, '//')) {
+        return null;
+    }
+    $path = ltrim(str_replace('\\', '/', rawurldecode($url)), '/');
+    if (preg_match('#^uploads/articles/([^/]+)$#', $path, $m)
+        || preg_match('#^articles/([^/]+)$#', $path, $m)
+        || preg_match('#^uploads/([^/]+)$#', $path, $m)) {
+        $file = $m[1];
+    } else {
+        return null;
+    }
+    if (str_contains($file, '..') || !preg_match('/^[\p{L}\p{N}._ ()~+-]+$/u', $file)
+        || !preg_match('/\.(jpe?g|png|gif|webp|svg|avif)$/i', $file)) {
+        return null;
+    }
+    return mediaSrc('articles/' . $file);
+}
+
 function articleMarkdownInline(string $text): string
 {
     $text = e($text);
-    $text = preg_replace_callback('/!?(\[[^\]]*\])\((https?:\/\/[^\s)]+)\)/u', function (array $m): string {
-        $isImage = str_starts_with($m[0], '!');
-        $label = trim($m[1], '[]');
-        $url = $m[2];
-        return $isImage
-            ? '<img src="' . e($url) . '" alt="' . e($label) . '" loading="lazy">'
-            : '<a href="' . e($url) . '" target="_blank" rel="noopener noreferrer">' . e($label) . '</a>';
+    // Images first: ![alt](url). Relative upload paths are mapped to the public
+    // uploads folder; anything unsafe is left as plain (already escaped) text.
+    $text = preg_replace_callback('/!\[([^\]]*)\]\(([^\s)]+)\)/u', function (array $m): string {
+        $src = articleMarkdownImageSrc($m[2]);
+        return $src === null
+            ? $m[0]
+            : '<img src="' . e($src) . '" alt="' . $m[1] . '" loading="lazy">';
+    }, $text) ?? $text;
+    // Then links: [text](https://...). Only http(s) is ever linked.
+    $text = preg_replace_callback('/(?<!!)\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/u', function (array $m): string {
+        return '<a href="' . e(htmlspecialchars_decode($m[2], ENT_QUOTES)) . '" target="_blank" rel="noopener noreferrer">' . $m[1] . '</a>';
     }, $text) ?? $text;
     $text = preg_replace('/\*\*(.+?)\*\*/us', '<strong>$1</strong>', $text) ?? $text;
     $text = preg_replace('/(?<!\*)\*(.+?)\*(?!\*)/us', '<em>$1</em>', $text) ?? $text;
     return nl2br($text);
+}
+
+/**
+ * Step 4: the page hero already prints the article title as the page's only
+ * <h1>, so the leading "# Title" of the Markdown file is dropped before
+ * rendering. Only a heading that opens the document is removed; the optional
+ * "<!-- dir: rtl -->" line is preserved.
+ */
+function articleMarkdownStripTitle(string $markdown): string
+{
+    $markdown = str_replace("\r\n", "\n", $markdown);
+    $dir = '';
+    if (preg_match('/^<!--\s*dir:\s*(?:rtl|ltr)\s*-->[ \t]*\n*/i', $markdown, $m)) {
+        $dir = trim($m[0]) . "\n\n";
+        $markdown = substr($markdown, strlen($m[0]));
+    }
+    $markdown = preg_replace('/\A(?:[ \t]*\n)*#[ \t]+[^\n]*(?:\n|\z)/u', '', $markdown, 1) ?? $markdown;
+    return $dir . ltrim($markdown, "\n");
+}
+
+/**
+ * Step 7: read the editor's "{width=NN align=left|center|right}" suffix.
+ * Returns [css class, inline style]; both are built only from validated
+ * values (an integer 10-100 and a fixed word list).
+ */
+function articleMarkdownImageAttrs(?string $raw): array
+{
+    $class = 'img-align-center';
+    $style = '';
+    $raw = (string)$raw;
+    if (preg_match('/(?:^|\s)align=(left|center|right)(?=\s|$)/i', $raw, $m)) {
+        $class = 'img-align-' . strtolower($m[1]);
+    }
+    if (preg_match('/(?:^|\s)width=(\d{1,3})(?=\s|$)/', $raw, $m)) {
+        $w = max(10, min(100, (int)$m[1]));
+        if ($w < 100) {
+            $style = 'width:' . $w . '%';
+        }
+    }
+    return [$class, $style];
 }
 
 function renderArticleMarkdown(string $markdown): void
@@ -45,11 +129,12 @@ function renderArticleMarkdown(string $markdown): void
     for ($i = 0, $n = count($lines); $i < $n;) {
         $line = $lines[$i];
         if (trim($line) === '') { $i++; continue; }
-        if (preg_match('/^(#{1,3})\s+(.+)$/u', $line, $m)) { $out[] = '<h' . strlen($m[1]) . '>' . articleMarkdownInline($m[2]) . '</h' . strlen($m[1]) . '>'; $i++; continue; }
+        if (preg_match('/^#{1,3}\s*$/', $line)) { $i++; continue; } // empty heading block: render nothing (also avoids an endless loop)
+        if (preg_match('/^(#{1,3})\s+(.+)$/u', $line, $m)) { $lvl = max(2, strlen($m[1])); $out[] = '<h' . $lvl . '>' . articleMarkdownInline($m[2]) . '</h' . $lvl . '>'; $i++; continue; }
         if (preg_match('/^(-{3,}|\*{3,}|_{3,})\s*$/', $line)) { $out[] = '<hr>'; $i++; continue; }
         if (preg_match('/^```([^\s]*)\s*$/', $line, $m)) { $code = []; for ($i++; $i < $n && !preg_match('/^```\s*$/', $lines[$i]); $i++) $code[] = $lines[$i]; if ($i < $n) $i++; $out[] = '<pre><code class="language-' . e($m[1]) . '">' . e(implode("\n", $code)) . '</code></pre>'; continue; }
         if (preg_match('/^>\s?(.*)$/u', $line)) { $quote = []; while ($i < $n && preg_match('/^>\s?(.*)$/u', $lines[$i], $m)) { $quote[] = $m[1]; $i++; } $out[] = '<blockquote>' . articleMarkdownInline(implode("\n", $quote)) . '</blockquote>'; continue; }
-        if (preg_match('/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)(?:\s+"([^"]*)")?\)(?:\{[^}]*\})?\s*$/u', $line, $m)) { $out[] = '<figure><img src="' . e($m[2]) . '" alt="' . e($m[1]) . '" loading="lazy">' . (!empty($m[3]) ? '<figcaption>' . e($m[3]) . '</figcaption>' : '') . '</figure>'; $i++; continue; }
+        if (preg_match('/^!\[([^\]]*)\]\(([^\s)]+)(?:\s+"([^"]*)")?\)(?:\{([^}]*)\})?\s*$/u', $line, $m) && ($imgSrc = articleMarkdownImageSrc($m[2])) !== null) { [$figClass, $figStyle] = articleMarkdownImageAttrs($m[4] ?? ''); $out[] = '<figure class="' . $figClass . '"' . ($figStyle !== '' ? ' style="' . $figStyle . '"' : '') . '><img src="' . e($imgSrc) . '" alt="' . e($m[1]) . '" loading="lazy">' . (!empty($m[3]) ? '<figcaption>' . e($m[3]) . '</figcaption>' : '') . '</figure>'; $i++; continue; }
         if (str_contains($line, '|') && $i + 1 < $n && preg_match('/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/', $lines[$i + 1])) {
             $cells = static fn(string $row): array => array_map('trim', explode('|', trim($row, " \t|")));
             $headers = $cells($line); $i += 2; $rows = [];
@@ -59,8 +144,26 @@ function renderArticleMarkdown(string $markdown): void
             foreach ($rows as $row) $body .= '<tr>' . implode('', array_map(fn($cell) => '<td>' . articleMarkdownInline(str_replace('\\|', '|', $cell)) . '</td>', $row)) . '</tr>';
             $out[] = '<div class="article-markdown-table"><table><thead>' . $head . '</thead><tbody>' . $body . '</tbody></table></div>'; continue;
         }
+        if (preg_match('/^\[References\]\s*$/i', $line)) {
+            $refs = [];
+            for ($i++; $i < $n && preg_match('/^\s*[-*+]\s+(.+)$/u', $lines[$i], $it); $i++) {
+                $t = trim($it[1]);
+                if (preg_match('/^\[([^\]]*)\]\(\s*(https?:\/\/[^\s)]+)\s*\)$/u', $t, $lm)) {
+                    $refs[] = '<li><a href="' . e($lm[2]) . '" target="_blank" rel="noopener noreferrer">' . e($lm[1] !== '' ? $lm[1] : $lm[2]) . '</a></li>';
+                } elseif (preg_match('/^\[([^\]]*)\]\(\s*\)$/u', $t, $lm)) {
+                    $refs[] = '<li>' . e($lm[1]) . '</li>';
+                } else {
+                    $refs[] = '<li>' . articleMarkdownInline($t) . '</li>';
+                }
+            }
+            if ($refs) {
+                $out[] = '<section class="article-references"><h2>' . ($rtl ? 'المراجع' : 'References') . '</h2><ol>' . implode('', $refs) . '</ol></section>';
+            }
+            continue;
+        }
         if (preg_match('/^\s*([-*+]|\d+\.)\s+(.+)$/u', $line, $m)) { $ordered = str_ends_with($m[1], '.'); $items = []; $pattern = $ordered ? '/^\s*\d+\.\s+(.+)$/u' : '/^\s*[-*+]\s+(.+)$/u'; while ($i < $n && preg_match($pattern, $lines[$i], $item)) { $items[] = '<li>' . articleMarkdownInline($item[1]) . '</li>'; $i++; } $out[] = ($ordered ? '<ol>' : '<ul>') . implode('', $items) . ($ordered ? '</ol>' : '</ul>'); continue; }
-        $paragraph = []; while ($i < $n && trim($lines[$i]) !== '' && !preg_match('/^(#{1,3})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$/u', $lines[$i])) { $paragraph[] = $lines[$i++]; } $out[] = '<p>' . articleMarkdownInline(implode("\n", $paragraph)) . '</p>';
+        $paragraph = []; while ($i < $n && trim($lines[$i]) !== '' && !preg_match('/^(#{1,3})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/iu', $lines[$i])) { $paragraph[] = $lines[$i++]; } if (!$paragraph) { $paragraph[] = $lines[$i++]; } // always make progress, whatever the line looks like
+        $out[] = '<p>' . articleMarkdownInline(implode("\n", $paragraph)) . '</p>';
     }
     echo '<div class="article-markdown' . ($rtl ? ' article-markdown-rtl' : '') . '"' . ($rtl ? ' dir="rtl"' : '') . '>' . implode("\n", $out) . '</div>';
 }

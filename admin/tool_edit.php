@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan((int)($_GET['id'] ?? $_POST['id'] ?? 0) ? 'tools.update' : 'tools.create');
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 $tool = ['id' => 0, 'name' => '', 'description' => '', 'url' => '', 'icon' => 'standard', 'image_url' => '', 'is_external' => 1, 'is_published' => 1, 'sort_order' => 0];

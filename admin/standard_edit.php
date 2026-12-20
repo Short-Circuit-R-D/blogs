@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan((int)($_GET['id'] ?? $_POST['id'] ?? 0) ? 'standards.update' : 'standards.create');
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 $standard = ['id' => 0, 'code' => '', 'name' => '', 'region' => '', 'description' => '', 'official_url' => '', 'is_published' => 1, 'sort_order' => 0];

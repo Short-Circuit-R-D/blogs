@@ -13,6 +13,51 @@ function slugify(string $s): string
     return trim($s, '-');
 }
 
+/**
+ * Public article identifier: RFC 4122 version-4 UUID (random), lowercase.
+ * Generated in PHP on purpose: MySQL UUID() is version 1 (time + server based).
+ * Set once when an article is created and never changed afterwards.
+ */
+function newUuidV4(): string
+{
+    $b = random_bytes(16);
+    $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+    $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+}
+
+/** True only for a well-formed version-4 UUID (any letter case). */
+function isUuidV4(string $value): bool
+{
+    return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', strtolower($value));
+}
+
+/**
+ * Whether articles.uuid exists yet (migration_017). Lets the code be deployed
+ * before the migration is run without breaking article creation.
+ */
+function articleUuidColumnExists(): bool
+{
+    static $exists = null;
+    if ($exists === null) {
+        try {
+            $exists = (bool)db()->query("SHOW COLUMNS FROM articles LIKE 'uuid'")->fetch();
+        } catch (Throwable $e) {
+            $exists = false;
+        }
+    }
+    return $exists;
+}
+
+/**
+ * Permanent public link for an article: https://…/a/{uuid}. It keeps working after
+ * a slug change and 301-redirects to the canonical /article/{slug} URL.
+ */
+function articleUuidPermalink(string $uuid): string
+{
+    return publicSiteUrl('a/' . strtolower($uuid));
+}
+
 function redirect(string $path): void
 {
     if ($path !== '' && $path[0] !== '/' && !preg_match('#^[a-z][a-z0-9+.-]*:#i', $path)) {
@@ -502,6 +547,8 @@ function ensureAdminUsersSchema(?PDO $pdo = null): void
         'invite_token_hash' => 'ALTER TABLE admin_users ADD COLUMN invite_token_hash VARCHAR(64) DEFAULT NULL AFTER email_verified_at',
         'invite_expires_at' => 'ALTER TABLE admin_users ADD COLUMN invite_expires_at DATETIME DEFAULT NULL AFTER invite_token_hash',
         'updated_at' => 'ALTER TABLE admin_users ADD COLUMN updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at',
+        'reset_token_hash' => 'ALTER TABLE admin_users ADD COLUMN reset_token_hash VARCHAR(64) DEFAULT NULL AFTER invite_expires_at',
+        'reset_expires_at' => 'ALTER TABLE admin_users ADD COLUMN reset_expires_at DATETIME DEFAULT NULL AFTER reset_token_hash',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -669,6 +716,83 @@ function sendAdminInviteEmail(array $admin, string $token, string $inviterName =
             'preheader' => 'One-time link to activate your Short Circuit lighting CMS login.',
         ])
     );
+}
+
+/* ---------- Admin forgot-password (emailed one-time link) ---------- */
+
+function adminResetUrl(string $token): string
+{
+    return rtrim(PUBLIC_SITE_URL, '/') . '/admin/reset?token=' . rawurlencode($token);
+}
+
+/** Stores a hashed one-time reset token (valid 60 minutes) and returns the raw token for the email link. */
+function issueAdminResetToken(int $adminId): string
+{
+    $token = bin2hex(random_bytes(32));
+    $expires = (new DateTimeImmutable('+60 minutes'))->format('Y-m-d H:i:s');
+    db()->prepare('UPDATE admin_users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?')
+        ->execute([hash('sha256', $token), $expires, $adminId]);
+    return $token;
+}
+
+function sendAdminResetEmail(array $admin, string $token): bool
+{
+    require_once __DIR__ . '/mailer.php';
+    $hello = trim((string)($admin['name'] ?? '')) !== '' ? 'Hi ' . e($admin['name']) . ',' : 'Hi,';
+    $body = '<p>' . $hello . '</p>'
+        . '<p>We received a request to reset the password for your Short Circuit Company CMS login (<strong>' . e((string)$admin['username']) . '</strong>).</p>'
+        . emailButton(adminResetUrl($token), 'Choose a new password')
+        . '<p>This link expires in 60 minutes and works only once. If you did not ask for this, ignore this email: your password stays the same.</p>';
+    return sendMail(
+        (string)$admin['email'],
+        'Reset your Short Circuit CMS password',
+        siteEmailLayout('Reset your CMS password', $body, [
+            'preheader' => 'One-time link to choose a new CMS password. Expires in 60 minutes.',
+        ])
+    );
+}
+
+/**
+ * Simple abuse limit on the shared `login_attempts` table. Returns false when $max tries in $windowSec are used up.
+ * Each call counts as one try.
+ */
+/** True while $max tries inside the window are already used up (does not count a try). */
+function adminThrottleBlocked(string $scope, string $subject, int $max, int $windowSec): bool
+{
+    try {
+        $st = db()->prepare('SELECT attempts, first_at FROM login_attempts WHERE throttle_key = ?');
+        $st->execute([hash('sha256', $scope . '|' . strtolower($subject))]);
+        $row = $st->fetch();
+        return $row && strtotime((string)$row['first_at']) >= time() - $windowSec && (int)$row['attempts'] >= $max;
+    } catch (\Throwable $e) { return false; }
+}
+
+function adminThrottleClear(string $scope, string $subject): void
+{
+    try {
+        db()->prepare('DELETE FROM login_attempts WHERE throttle_key = ?')->execute([hash('sha256', $scope . '|' . strtolower($subject))]);
+    } catch (\Throwable $e) {}
+}
+
+function adminThrottleHit(string $scope, string $subject, int $max = 5, int $windowSec = 3600): bool
+{
+    $key = hash('sha256', $scope . '|' . strtolower($subject));
+    try {
+        $pdo = db();
+        $st = $pdo->prepare('SELECT attempts, first_at FROM login_attempts WHERE throttle_key = ?');
+        $st->execute([$key]);
+        $row = $st->fetch();
+        if (!$row || strtotime((string)$row['first_at']) < time() - $windowSec) {
+            $pdo->prepare('DELETE FROM login_attempts WHERE throttle_key = ?')->execute([$key]);
+            $pdo->prepare('INSERT INTO login_attempts (throttle_key, attempts, first_at) VALUES (?, 1, NOW())')->execute([$key]);
+            return true;
+        }
+        if ((int)$row['attempts'] >= $max) return false;
+        $pdo->prepare('UPDATE login_attempts SET attempts = attempts + 1 WHERE throttle_key = ?')->execute([$key]);
+        return true;
+    } catch (\Throwable $e) {
+        return true; // never lock people out because the table is missing
+    }
 }
 
 function adminIsVerified(array $admin): bool
@@ -990,94 +1114,176 @@ function mediaTag(?string $imageUrl, string $iconKey, string $alt = '', string $
     return '<span class="' . e($class) . ' icon-fallback">' . iconSvg($iconKey) . '</span>';
 }
 
-/**
- * Paginated article listing — used by both the "All Articles" page and
- * empty-query "browse" mode. When $query is non-empty it searches
- * title/excerpt/intro/tag via FULLTEXT (falling back to a LIKE scan if
- * the FULLTEXT index isn't available or the query is too short/common
- * for FULLTEXT to match, e.g. a single short word).
- */
-function paginateArticles(string $query, int $page, int $perPage = 12, string $topic = ''): array
+/** Escape LIKE wildcards so a typed % or _ is searched literally. */
+function likeEscape(string $s): string
 {
-    $pdo    = db();
-    $query  = trim($query);
-    $topic  = trim($topic);
-    $page   = max(1, $page);
-    $offset = ($page - 1) * $perPage;
-    $rows   = [];
-    $total  = 0;
+    return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $s);
+}
 
-    $topicSql    = $topic !== '' ? ' AND tag = ?' : '';
-    $topicParams = $topic !== '' ? [$topic] : [];
-
-    if ($query !== '') {
-        $usedLike = false;
-        try {
-            $stmt = $pdo->prepare(
-                'SELECT *, MATCH(title, excerpt, intro, tag) AGAINST (? IN NATURAL LANGUAGE MODE) AS relevance
-                 FROM articles
-                 WHERE is_published = 1' . $topicSql . ' AND MATCH(title, excerpt, intro, tag) AGAINST (? IN NATURAL LANGUAGE MODE)
-                 ORDER BY relevance DESC LIMIT ? OFFSET ?'
-            );
-            $i = 1;
-            $stmt->bindValue($i++, $query);
-            foreach ($topicParams as $p) { $stmt->bindValue($i++, $p); }
-            $stmt->bindValue($i++, $query);
-            $stmt->bindValue($i++, $perPage, PDO::PARAM_INT);
-            $stmt->bindValue($i++, $offset, PDO::PARAM_INT);
-            $stmt->execute();
-            $rows = $stmt->fetchAll();
-
-            $countStmt = $pdo->prepare(
-                'SELECT COUNT(*) FROM articles WHERE is_published = 1' . $topicSql . '
-                 AND MATCH(title, excerpt, intro, tag) AGAINST (? IN NATURAL LANGUAGE MODE)'
-            );
-            $countStmt->execute(array_merge($topicParams, [$query]));
-            $total = (int)$countStmt->fetchColumn();
-        } catch (\Throwable $e) {
-            $usedLike = true;
-        }
-
-        // FULLTEXT can legitimately return nothing for a short/common word
-        // (below MySQL's default 4-char minimum) — fall back to LIKE.
-        if ($usedLike || $total === 0) {
-            $like = '%' . $query . '%';
-            $stmt = $pdo->prepare(
-                'SELECT * FROM articles WHERE is_published = 1' . $topicSql . '
-                 AND (title LIKE ? OR excerpt LIKE ? OR intro LIKE ? OR tag LIKE ?)
-                 ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?'
-            );
-            $i = 1;
-            foreach ($topicParams as $p) { $stmt->bindValue($i++, $p); }
-            $stmt->bindValue($i++, $like);
-            $stmt->bindValue($i++, $like);
-            $stmt->bindValue($i++, $like);
-            $stmt->bindValue($i++, $like);
-            $stmt->bindValue($i++, $perPage, PDO::PARAM_INT);
-            $stmt->bindValue($i++, $offset, PDO::PARAM_INT);
-            $stmt->execute();
-            $rows = $stmt->fetchAll();
-
-            $countStmt = $pdo->prepare(
-                'SELECT COUNT(*) FROM articles WHERE is_published = 1' . $topicSql . '
-                 AND (title LIKE ? OR excerpt LIKE ? OR intro LIKE ? OR tag LIKE ?)'
-            );
-            $countStmt->execute(array_merge($topicParams, [$like, $like, $like, $like]));
-            $total = (int)$countStmt->fetchColumn();
-        }
-    } else {
-        $stmt = $pdo->prepare('SELECT * FROM articles WHERE is_published = 1' . $topicSql . ' ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?');
-        $i = 1;
-        foreach ($topicParams as $p) { $stmt->bindValue($i++, $p); }
-        $stmt->bindValue($i++, $perPage, PDO::PARAM_INT);
-        $stmt->bindValue($i++, $offset, PDO::PARAM_INT);
-        $stmt->execute();
-        $rows  = $stmt->fetchAll();
-
-        $countStmt = $pdo->prepare('SELECT COUNT(*) FROM articles WHERE is_published = 1' . $topicSql);
-        $countStmt->execute($topicParams);
-        $total = (int)$countStmt->fetchColumn();
+/** Search words: whitespace-separated, at most 8, duplicates removed. */
+function searchWords(string $query): array
+{
+    $words = preg_split('/\s+/u', trim($query), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $out = [];
+    foreach ($words as $w) {
+        $w = mb_substr($w, 0, 60);
+        $k = mb_strtolower($w);
+        if (!isset($out[$k])) $out[$k] = $w;
+        if (count($out) >= 8) break;
     }
+    return array_values($out);
+}
+
+/** For each word: ids of published articles whose Markdown file contains it (files cannot be searched in SQL). */
+function markdownIdsForWords(array $words): array
+{
+    require_once __DIR__ . '/article_markdown.php';
+    $result = array_fill(0, count($words), []);
+    try {
+        $rows = db()->query("SELECT id, markdown_path FROM articles WHERE is_published = 1 AND markdown_path IS NOT NULL AND markdown_path <> ''")->fetchAll();
+    } catch (Throwable $e) { return $result; }
+    foreach ($rows as $r) {
+        try { $text = mb_strtolower((string)articleMarkdownContent($r)); } catch (Throwable $e) { continue; }
+        if ($text === '') continue;
+        foreach ($words as $i => $w) {
+            if (mb_strpos($text, mb_strtolower($w)) !== false) $result[$i][] = (int)$r['id'];
+        }
+    }
+    return $result;
+}
+
+/** Attach ['categories' => [['id','name','slug'], ...]] (primary first) to each article row. */
+function attachArticleCategories(array $rows): array
+{
+    if (!$rows) return $rows;
+    $ids = array_map(fn($r) => (int)$r['id'], $rows);
+    $map = [];
+    try {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $st = db()->prepare(
+            "SELECT ac.article_id, c.id, c.name, c.slug FROM article_categories ac
+               JOIN categories c ON c.id = ac.category_id AND c.is_active = 1
+              WHERE ac.article_id IN ($in) ORDER BY ac.is_primary DESC, c.sort_order, c.name"
+        );
+        $st->execute($ids);
+        foreach ($st->fetchAll() as $c) $map[(int)$c['article_id']][] = ['id' => (int)$c['id'], 'name' => $c['name'], 'slug' => $c['slug']];
+    } catch (Throwable $e) { /* categories not installed: no pills */ }
+    foreach ($rows as &$r) $r['categories'] = $map[(int)$r['id']] ?? [];
+    unset($r);
+    return $rows;
+}
+
+/** Active categories that have at least one published article, with counts (for the filter chips). */
+function publicCategories(): array
+{
+    try {
+        return db()->query(
+            "SELECT c.id, c.name, c.slug, COUNT(DISTINCT a.id) AS article_count
+               FROM categories c
+               JOIN article_categories ac ON ac.category_id = c.id
+               JOIN articles a ON a.id = ac.article_id AND a.is_published = 1
+              WHERE c.is_active = 1
+              GROUP BY c.id, c.name, c.slug, c.sort_order
+              ORDER BY c.sort_order, c.name"
+        )->fetchAll();
+    } catch (Throwable $e) { return []; }
+}
+
+/**
+ * Categories for the landing page: name, description, published-article count and the newest article titles.
+ * Categories with no published article are left out.
+ */
+function categoryOverview(int $previewCount = 2): array
+{
+    try {
+        $cats = db()->query(
+            "SELECT c.id, c.name, c.slug, c.description, COUNT(DISTINCT a.id) AS article_count
+               FROM categories c
+               JOIN article_categories ac ON ac.category_id = c.id
+               JOIN articles a ON a.id = ac.article_id AND a.is_published = 1
+              WHERE c.is_active = 1
+              GROUP BY c.id, c.name, c.slug, c.description, c.sort_order
+              ORDER BY c.sort_order, c.name"
+        )->fetchAll();
+        $st = db()->prepare(
+            "SELECT a.title, a.slug FROM articles a
+               JOIN article_categories ac ON ac.article_id = a.id
+              WHERE ac.category_id = ? AND a.is_published = 1
+              ORDER BY a.sort_order ASC, a.id DESC LIMIT " . max(0, $previewCount)
+        );
+        foreach ($cats as &$c) {
+            $st->execute([(int)$c['id']]);
+            $c['latest'] = $st->fetchAll();
+        }
+        unset($c);
+        return $cats;
+    } catch (Throwable $e) { return []; }
+}
+
+/**
+ * Paginated article listing — used by "All Articles", /search and browse mode.
+ * Filters: $topic (the article's tag) and $category (a category slug) combine with the search words.
+ * Every search word must match somewhere: title, summary, intro, body sections, tag, tag names, category names,
+ * or the article's Markdown file. Title matches rank first, then category/tag matches, then the usual order.
+ */
+function paginateArticles(string $query, int $page, int $perPage = 12, string $topic = '', string $category = ''): array
+{
+    $pdo     = db();
+    $topic   = trim($topic);
+    $category = trim($category);
+    $page    = max(1, $page);
+    $offset  = ($page - 1) * $perPage;
+    $words   = searchWords($query);
+
+    $where  = ['a.is_published = 1'];
+    $wParam = [];
+    $score  = [];
+    $sParam = [];
+
+    if ($topic !== '') { $where[] = 'a.tag = ?'; $wParam[] = $topic; }
+    if ($category !== '') {
+        $where[] = 'EXISTS (SELECT 1 FROM article_categories fc JOIN categories fcc ON fcc.id = fc.category_id
+                             WHERE fc.article_id = a.id AND fcc.slug = ? AND fcc.is_active = 1)';
+        $wParam[] = $category;
+    }
+
+    $mdIds = $words ? markdownIdsForWords($words) : [];
+    foreach ($words as $i => $w) {
+        $like = '%' . likeEscape($w) . '%';
+        $mdList = $mdIds[$i] ? implode(',', array_map('intval', $mdIds[$i])) : '0';
+        $catExists = 'EXISTS (SELECT 1 FROM article_categories xc JOIN categories xcc ON xcc.id = xc.category_id
+                               WHERE xc.article_id = a.id AND xcc.is_active = 1 AND xcc.name LIKE ?)';
+        $tagExists = 'EXISTS (SELECT 1 FROM article_tags xt JOIN tags xtt ON xtt.id = xt.tag_id
+                               WHERE xt.article_id = a.id AND xtt.name LIKE ?)';
+        $where[] = '(a.title LIKE ? OR a.excerpt LIKE ? OR a.intro LIKE ? OR a.why_text LIKE ? OR a.physical_text LIKE ?
+                     OR a.physio_text LIKE ? OR a.psycho_text LIKE ? OR a.tag LIKE ?
+                     OR ' . $tagExists . ' OR ' . $catExists . ' OR a.id IN (' . $mdList . '))';
+        for ($k = 0; $k < 8; $k++) $wParam[] = $like;
+        $wParam[] = $like;   // tag names
+        $wParam[] = $like;   // category names
+        $score[]  = '(CASE WHEN a.title LIKE ? THEN 4 ELSE 0 END)';
+        $sParam[] = $like;
+        $score[]  = '(CASE WHEN ' . $catExists . ' THEN 2 ELSE 0 END)';
+        $sParam[] = $like;
+        $score[]  = '(CASE WHEN a.tag LIKE ? THEN 1 ELSE 0 END)';
+        $sParam[] = $like;
+    }
+
+    $whereSql = implode(' AND ', $where);
+    $select   = 'SELECT a.*' . ($score ? ', (' . implode(' + ', $score) . ') AS relevance' : '');
+    $order    = $score ? 'relevance DESC, a.sort_order ASC, a.id ASC' : 'a.sort_order ASC, a.id ASC';
+
+    $stmt = $pdo->prepare("$select FROM articles a WHERE $whereSql ORDER BY $order LIMIT ? OFFSET ?");
+    $i = 1;
+    foreach (array_merge($sParam, $wParam) as $p) { $stmt->bindValue($i++, $p); }
+    $stmt->bindValue($i++, $perPage, PDO::PARAM_INT);
+    $stmt->bindValue($i++, $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $rows = attachArticleCategories($stmt->fetchAll());
+
+    $count = $pdo->prepare("SELECT COUNT(*) FROM articles a WHERE $whereSql");
+    $count->execute($wParam);
+    $total = (int)$count->fetchColumn();
 
     return [
         'rows'       => $rows,

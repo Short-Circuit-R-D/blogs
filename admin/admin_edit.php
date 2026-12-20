@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan((int)($_GET['id'] ?? $_POST['id'] ?? 0) ? 'users.update' : 'users.create');
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 $admin = [
@@ -25,6 +26,12 @@ if ($id) {
 
 $errors = [];
 $isNew = !$id;
+$canPickRole = $isNew && can('users.assign_roles');
+$pickableRoles = [];
+if ($canPickRole) {
+    foreach (rbacAllRoles() as $r) { if (rbacGuardRole((int)currentUserId(), $r) === null) $pickableRoles[] = $r; }
+}
+$wantedRole = (int)($_POST['staff_role'] ?? 0);
 $isSelf = $id && (int)$id === (int)currentAdmin()['id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -43,6 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($admin['name'] === '') $errors[] = 'Name is required.';
     if ($admin['email'] === '' || !filter_var($admin['email'], FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'A valid email is required. The invite and Contact Us messages are sent here.';
+    }
+    if ($canPickRole) {
+        $okRole = false;
+        foreach ($pickableRoles as $r) { if ((int)$r['id'] === $wantedRole) $okRole = true; }
+        if (!$okRole) $errors[] = 'Choose a role for this person. Without one they cannot sign in.';
     }
     if (!$isNew && $password !== '' && strlen($password) < 8) {
         $errors[] = 'New password must be at least 8 characters.';
@@ -110,6 +122,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $admin['name'], $admin['email'], $phone, $company, $title, $admin['is_active'],
             ]);
             $newId = (int)$pdo->lastInsertId();
+            $roleNote = '';
+            if ($canPickRole) {
+                $rowSt = $pdo->prepare('SELECT * FROM admin_users WHERE id = ?');
+                $rowSt->execute([$newId]);
+                $linked = adminLinkedUser($rowSt->fetch());
+                $rr = $linked ? rbacSetUserRoles((int)currentUserId(), (int)$linked['id'], [$wantedRole]) : rbacResult(false, 'Could not link the account.');
+                $roleNote = $rr['ok'] ? '' : ' The role could not be set (' . $rr['error'] . '); assign it in Users.';
+            } else {
+                $roleNote = ' No role was set: a Super Admin must give them one in Users before they can sign in.';
+            }
             $token = issueAdminInviteToken($newId);
             $inviter = currentAdmin();
             $sent = sendAdminInviteEmail(
@@ -120,6 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['admin_flash'] = $sent
                 ? 'Invite sent to ' . $admin['email'] . '. They must confirm the one-time email link before they can open the dashboard.'
                 : 'Admin saved, but the invite email could not be sent. Use Resend invite.';
+            $_SESSION['admin_flash'] .= $roleNote;
             redirect('admins.php');
         }
     }
@@ -178,6 +201,19 @@ include __DIR__ . '/partials_header.php';
       Active (uncheck to block login and contact emails)
     </label>
   <?php endif; ?>
+
+<?php if ($canPickRole): ?>
+  <label>Role <span class="hint">(decides what they can open; change later in Users)</span>
+    <select name="staff_role" required>
+      <option value="">— choose a role —</option>
+      <?php foreach ($pickableRoles as $r): ?>
+        <option value="<?= (int)$r['id'] ?>" <?= $wantedRole === (int)$r['id'] ? 'selected' : '' ?>><?= e($r['name']) ?></option>
+      <?php endforeach; ?>
+    </select>
+  </label>
+<?php elseif ($isNew): ?>
+  <p class="hint">You cannot assign roles, so this person will not be able to sign in until a Super Admin gives them one.</p>
+<?php endif; ?>
 
 <?php if ($isNew): ?>
   <p class="hint">They will receive a one-time confirmation link and cannot open the dashboard until they confirm and set a password.</p>

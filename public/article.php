@@ -1,6 +1,22 @@
 <?php
 require_once __DIR__ . '/../includes/auth_user.php';
 require_once __DIR__ . '/../includes/article_markdown.php';
+require_once __DIR__ . '/../includes/article_links.php';
+
+// Permanent link /a/{uuid}: 301 to the canonical /article/{slug}. Same rules as the slug
+// route: published articles only; invalid, unknown or unpublished values act like an unknown slug.
+if (isset($_GET['uuid'])) {
+    $uuid = strtolower(trim((string)$_GET['uuid']));
+    $target = null;
+    if (isUuidV4($uuid) && articleUuidColumnExists()) {
+        $stmt = db()->prepare('SELECT slug FROM articles WHERE uuid = ? AND is_published = 1');
+        $stmt->execute([$uuid]);
+        $target = $stmt->fetchColumn() ?: null;
+    }
+    if ($target === null) redirect('index.php');
+    header('Location: ' . appUrl(articleUrl((string)$target)), true, 301);
+    exit;
+}
 
 $slug = trim($_GET['slug'] ?? '');
 if ($slug === '') redirect('index.php');
@@ -9,6 +25,7 @@ $stmt = db()->prepare('SELECT * FROM articles WHERE slug = ? AND is_published = 
 $stmt->execute([$slug]);
 $article = $stmt->fetch();
 if (!$article) redirect('index.php');
+$article = attachArticleCategories([$article])[0];
 
 $stmt = db()->prepare('SELECT * FROM article_ranges WHERE article_id = ? ORDER BY sort_order ASC, id ASC');
 $stmt->execute([$article['id']]);
@@ -25,6 +42,8 @@ $nextArticle = $stmt->fetch();
 $heroImage = !empty($article['article_cover_url']) ? $article['article_cover_url'] : ($article['image_url'] ?? null);
 $hasCover = !empty($heroImage);
 $markdown = articleMarkdownContent($article);
+$articleIsRtl = (bool)preg_match('/^(?:\xEF\xBB\xBF)?\s*<!--\s*dir:\s*rtl\s*-->/i', $markdown);
+$relatedArticles = getRelatedArticles((int)$article['id'], true); // published targets only
 $commentError = null;
 $me = currentUser();
 
@@ -96,6 +115,7 @@ include __DIR__ . '/partials_header.php';
       <a class="back-btn back-btn-light" href="articles">← Back to all articles</a>
       <p class="eyebrow">Article — <?= e($article['tag']) ?></p>
       <h1 class="article-hero-title"><?= e($article['title']) ?></h1>
+      <?php if (!empty($article['categories'])): ?><div class="article-cats"><?php foreach ($article['categories'] as $c): ?><a class="cat-pill" href="<?= e('articles?' . http_build_query(['category' => $c['slug']])) ?>"><?= e($c['name']) ?></a><?php endforeach; ?></div><?php endif; ?>
       <?php renderViewCount((int)$article['view_count'], false, true); ?>
     </div>
   </div>
@@ -106,6 +126,7 @@ include __DIR__ . '/partials_header.php';
     <a class="back-btn back-btn-light" href="articles">← Back to all articles</a>
     <p class="eyebrow">Article — <?= e($article['tag']) ?></p>
     <h1 class="article-hero-title"><?= e($article['title']) ?></h1>
+    <?php if (!empty($article['categories'])): ?><div class="article-cats"><?php foreach ($article['categories'] as $c): ?><a class="cat-pill" href="<?= e('articles?' . http_build_query(['category' => $c['slug']])) ?>"><?= e($c['name']) ?></a><?php endforeach; ?></div><?php endif; ?>
     <?php renderViewCount((int)$article['view_count'], false, true); ?>
     <span class="article-hero-glyph"><?= iconSvg($article['icon']) ?></span>
   </div>
@@ -132,7 +153,7 @@ include __DIR__ . '/partials_header.php';
   <?php endif; ?>
 
   <?php if ($markdown !== ''): ?>
-    <?php renderArticleMarkdown($markdown); ?>
+    <?php renderArticleMarkdown(articleMarkdownStripTitle($markdown)); ?>
   <?php else: ?>
   <?php if ($article['why_text']): ?>
   <div class="article-why"><p><?= nl2br(e($article['why_text'])) ?></p></div>
@@ -191,6 +212,8 @@ include __DIR__ . '/partials_header.php';
   </div>
   <?php endif; ?>
   <?php endif; ?>
+
+  <?php include __DIR__ . '/partials_related_articles.php'; ?>
 
   <?php if ($prevArticle || $nextArticle): ?>
   <div class="article-nav">

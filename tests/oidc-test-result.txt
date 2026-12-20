@@ -1,0 +1,94 @@
+Short Circuit articles platform: OpenID Connect self test
+Date: 2026-11-16 13:12:37   PHP 8.2.12   OS Windows
+
+=== 1. Files ===
+[PASS] file exists: includes/oidc.php
+[PASS] file exists: public/oidc_login.php
+[PASS] file exists: public/oidc_callback.php
+[PASS] file exists: public/login.php
+[PASS] file exists: public/sc-login.php
+[PASS] file exists: public/logout.php
+[PASS] public/login.php is wired to the OIDC code
+[PASS] public/sc-login.php is wired to the OIDC code
+[PASS] public/logout.php is wired to the OIDC code
+[PASS] PHP extension openssl (needed for RS256)
+[PASS] PHP extension curl or allow_url_fopen
+
+=== 2. Current configuration (names only, no secrets) ===
+  OIDC_ISSUER            https://id.shortcircuit.company
+  OIDC_CLIENT_ID         NFuLSSKj3m3Vt8h0aUPamA
+  OIDC_CLIENT_SECRET     set (43 characters)
+  redirect URI to register : https://blogs.shortcircuit.company/oidc_callback
+  scopes                   : openid email idp_roles
+  allowed e-mail domains   : shortcircuit.company
+  employee domains         : shortcircuit.company
+  role map                 : {"idp_author":"author","idp_editor":"editor"}
+  feature is               : ON
+[PASS] the redirect URI uses https (or localhost while developing)  (https://blogs.shortcircuit.company/oidc_callback)
+
+=== 3. Small building blocks ===
+[PASS] PKCE challenge matches the RFC 7636 example
+[PASS] base64url round trip
+[PASS] random values are long and different
+[PASS] role map: pairs
+[PASS] role map: JSON
+[PASS] role map: empty
+[PASS] https addresses are accepted
+[PASS] plain http is refused for other hosts
+[PASS] plain http is accepted for localhost
+[PASS] next page: a local path is accepted
+[PASS] next page: other sites are refused
+[PASS] authorize URL carries code flow, PKCE S256, state, nonce, scopes
+
+=== 4. ID token checks (signed here, no provider needed) ===
+[PASS] HS256: a good token is accepted
+[PASS] HS256: signed with a wrong secret is refused
+[PASS] HS256: a tampered payload is refused
+[PASS] alg "none" is refused
+[PASS] wrong issuer is refused
+[PASS] wrong audience is refused
+[PASS] several audiences without a matching azp are refused
+[PASS] several audiences with azp = this client are accepted
+[PASS] an expired token is refused
+[PASS] a token within the 60 second leeway is accepted
+[PASS] a wrong nonce is refused
+[PASS] a missing nonce is refused
+[PASS] a missing subject is refused
+[PASS] garbage is refused
+[PHP-NOTICE] openssl_verify(): Supplied key param cannot be coerced into a public key (oidc.php:288)
+[FAIL] RS256: a good token is accepted (key built from the JWK)
+[PHP-NOTICE] openssl_verify(): Supplied key param cannot be coerced into a public key (oidc.php:288)
+[PASS] RS256: a tampered payload is refused
+[PHP-NOTICE] openssl_verify(): Supplied key param cannot be coerced into a public key (oidc.php:288)
+[PASS] RS256: a token checked against another key is refused
+[PASS] RS256: an unknown key id is refused
+[PHP-NOTICE] openssl_verify(): Supplied key param cannot be coerced into a public key (oidc.php:288)
+[FAIL] RS256: the right key is picked among several
+[PASS] RS256 is refused when only HS256 is allowed
+
+=== 5. People and roles (test database) ===
+[PASS] a new person is created on first sign-in
+[PASS] created as a Client without a password and NOT subscribed to mailings
+[PASS] the new person has the Client role  (client)
+[PASS] signing in again finds the same person (no duplicate)
+[PASS] the e-mail match ignores upper/lower case
+[PASS] a deactivated account is refused
+[PASS] an unverified e-mail is refused
+[PASS] a missing e-mail is refused
+[PASS] the domain allow-list refuses other domains
+[PASS] with auto-create off, an unknown person is refused
+[PASS] with no role map nothing is applied
+[PASS] a mapped normal role is applied
+[PASS] a Super Admin role is refused even when mapped  (super_admin (dashboard roles are never granted by the provider))
+[PASS] the person did not get Super Admin
+[PASS] a role that opens the dashboard (admin) is refused
+[PASS] applying the same role twice is harmless
+[PASS] employee domains mark the person as an SC employee
+[PASS] other domains are not marked as employees
+
+=== 6. The provider (only with --discover) ===
+[INFO] skipped. Run with --discover once OIDC_ISSUER is set.
+
+============================================================
+RESULT: 60 passed, 2 failed, 0 warnings
+THERE ARE FAILURES: send this file back

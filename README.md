@@ -8,114 +8,52 @@ dashboard, no code changes needed to add content.
 ## What's inside
 
 ```
-lighting-cms/
-├── config.php              ← DB credentials, edit this first
-├── schema.sql               ← run once to create tables + default admin
-├── seed_content.sql          ← optional: migrates the original parameter
-│                                articles (now with physical mechanism,
-│                                formulas, and physiological/psychological
-│                                impact per parameter — see below), EN
-│                                12464-1 etc., standards, terminology
-│                                matrix, and tools (LuxSCale/SChools/XR/
-│                                DIALux/Relux)
-├── migration_002_science_depth.sql  ← for an EXISTING db: adds the new
-│                                        articles columns + standard_terms
-│                                        table without touching your data
-├── migration_002_seed.sql           ← optional follow-up: fills in the new
-│                                        science content for the 5 articles
-│                                        it covers, adds the Lumens article,
-│                                        and seeds the terminology matrix
-├── migration_003_image_urls.sql     ← adds an editable image_url column to
-│                                        articles + tools (replaces the old
-│                                        fixed icon set with a real "online
-│                                        image" field) and backfills on-brand
-│                                        placeholder images you can swap
-├── migration_004_users_search.sql   ← adds public user accounts + email
-│                                        subscriptions, full-text article
-│                                        search, and "notify subscribers on
-│                                        publish" tracking
-├── migration_005_topic_subscriptions.sql ← adds per-topic follows (follow
-│                                        "CRI" without subscribing to every
-│                                        new article)
-├── migration_006_roles_and_topics.sql ← adds account roles (client /
-│                                        employee / leader / admin), a
-│                                        role_permissions cpanel table,
-│                                        per-user pre-approval, and the
-│                                        discussion_topics table for
-│                                        user-submitted community topics
-│                                        with moderation
-├── includes/                ← shared PHP (DB helpers, auth, icons)
-├── admin/                   ← the dashboard (login required)
-│   ├── login.php / logout.php
-│   ├── dashboard.php        ← overview + quick links
-│   ├── articles.php / article_edit.php / article_delete.php
-│   ├── standards.php / standard_edit.php / standard_delete.php
-│   ├── standard_terms.php    ← one-screen matrix editor (parameter ×
-│   │                             EN 12464-1 / ISO 8995-1 / ANSI-IES / WELL v2)
-│   ├── tools.php / tool_edit.php / tool_delete.php
-│   ├── events.php / event_edit.php / event_delete.php / event_image_delete.php
-│   ├── topics.php / topic_edit.php / topic_delete.php
-│   │                             ← full CRUD + moderation for user-
-│   │                             submitted community topics: accept,
-│   │                             reject, edit, delete, or author one
-│   │                             directly, regardless of what leaders
-│   │                             can do on the public site
-│   ├── users.php / user_edit.php / user_delete.php
-│   │                             ← full CRUD for public accounts: set
-│   │                             role, mark an account "pre-approved"
-│   │                             (its topics always auto-publish),
-│   │                             activate/deactivate, delete
-│   └── roles.php                ← the permissions cpanel: per-role
-│                                   toggles for "can post topics",
-│                                   "can moderate topics", and "topics
-│                                   auto-publish" — Full Admin / High
-│                                   Board always keeps every permission
-├── public/                  ← the page visitors see
-│   ├── index.php             ← landing page: hero, "latest 6" articles
-│   │                            preview (links to articles.php for the
-│   │                            rest), standards, terminology matrix,
-│   │                            tools + events carousels
-│   ├── articles.php          ← dedicated, paginated "All Articles" page
-│   │                            with search — the scalable listing view
-│   │                            once you have more than a handful of guides
-│   ├── article.php?slug=…    ← full article page: a full-bleed cover-image
-│   │                            hero if the article has one, or a bold
-│   │                            typographic hero if it doesn't (both fully
-│   │                            supported — see Images below), the
-│   │                            definition, why it matters, a tabbed
-│   │                            "Science" deep-dive (Physical Mechanism /
-│   │                            Physiological Impact / Psychological
-│   │                            Impact, plus a formula box when one
-│   │                            applies), the range table, a link out to
-│   │                            the full live simulator, and prev/next
-│   │                            article navigation
-│   ├── search.php            ← site search: an Articles tab (real,
-│   │                            full-text, paginated) and a Fixtures tab
-│   │                            (front-end only for now — see Search below)
-│   ├── register.php / login.php / logout.php / account.php
-│   │                          ← public accounts: create one, subscribe to
-│   │                            new-article emails, toggle it any time,
-│   │                            see your role, post/track community topics
-│   ├── unsubscribe.php?token=…
-│   │                          ← one-click unsubscribe from the email link,
-│   │                            no login needed
-│   ├── topics.php / topic.php / topic_new.php
-│   │                          ← community: browse approved topics, view
-│   │                            one, or submit a new one (role must have
-│   │                            "can post topics" on — see admin/roles.php)
-│   ├── moderate.php            ← leader-only moderation queue, only
-│   │                            reachable if the Leader role has "can
-│   │                            moderate topics" switched on
-│   └── assets/                ← CSS (SC brand system) + JS (theme toggle,
-│                                  carousels, science tabs)
-└── uploads/                  ← event booth photos land here (web-writable)
+blogs/                         ← project root (Apache rewrites everything to public/)
+├── .htaccess                  ← pretty URLs; blocks config.php / .env; passes /admin, /art, /api through
+├── config.php                 ← DB credentials, site URL, mail settings (reads .env)
+├── .env.example               ← copy to .env on the server; never commit or zip the real .env
+├── public/                    ← what visitors see
+│   ├── index.php              ← landing page: hero, latest articles, standards, tools, events
+│   ├── articles.php           ← paginated "All Articles" with search
+│   ├── article.php            ← one article: hero (cover image), Markdown body, comments, prev/next
+│   ├── search.php, topics.php / topic.php / topic_new.php, moderate.php
+│   ├── register.php, login.php, sc-login.php, account.php, subscribe.php, unsubscribe.php
+│   ├── contact.php, event.php, share-email.php, sitemap.php, robots.php
+│   └── assets/                ← css/site.css (SC brand system) + js/site.js
+├── admin/                     ← CMS dashboard (login required; separate admin_users table)
+│   ├── dashboard.php, login.php / logout.php, confirm.php (admin invite link)
+│   ├── articles.php / article_edit.php (UUID link + related-articles picker) / article_delete.php / article_images.php
+│   ├── standards*.php, tools*.php, events*.php, topics*.php
+│   ├── users*.php, admins*.php, roles.php, contacts.php / contact_view.php
+│   └── assets/                ← admin.css / admin.js + DataTables
+├── art/                       ← Article Creator: block editor that writes the Markdown article files
+│   ├── index.php              ← editor host page (admin session required)
+│   ├── api/                   ← save, load, list, delete, upload, import, export_pdf, check_link
+│   ├── includes/              ← config.php, cms.php (CMS bridge + CSRF), importers, PdfBuilder
+│   ├── assets/                ← editor.js (blocks <-> Markdown) + style.css
+│   ├── articles/              ← one .md file per article  ({slug}-{id}.md)
+│   ├── vendor/                ← Composer: mPDF, FPDI, smalot/pdfparser
+│   └── .htaccess              ← only index.php, api/ and assets/ are reachable over HTTP
+├── includes/                  ← shared PHP: functions.php, article_markdown.php (renderer), article_links.php (related articles),
+│                                auth*.php, mailer.php, seo.php, admin_audit.php, api.php, sitemap_build.php
+├── api/                       ← versioned JSON API (/api/v1) — see api/README.md
+├── db/                        ← schema.sql, seed_content.sql, migrations 002–018,
+│                                migrate_articles_to_markdown.php, backfill_article_uuids.php
+├── uploads/                   ← public media, web-writable
+│   ├── articles/              ← article images (editor uploads + dashboard covers)
+│   └── events/                ← event booth photos
+└── storage/logs/              ← admin audit logs (blocked from the web by .htaccess)
 ```
+
+Other files in the root: `AGENTS.md` and `CODEX_WORKFLOW.md` are model-routing /
+workflow notes for AI-assisted development, not site documentation;
+`WEBSITE.md` is the product description of the live site.
 
 ## Setup
 
 1. **Create the database and tables**
    ```
-   mysql -u youruser -p your_db < schema.sql
+   mysql -u youruser -p your_db < db/schema.sql
    ```
    This also creates a default admin account:
    - username: `admin`
@@ -130,7 +68,7 @@ lighting-cms/
 
 2. **(Optional) Load starter content**
    ```
-   mysql -u youruser -p your_db < seed_content.sql
+   mysql -u youruser -p your_db < db/seed_content.sql
    ```
    This migrates the 10 lighting-parameter articles (including the new
    Lumens article), the EN 12464-1 and comparison-guide articles, five
@@ -143,8 +81,8 @@ lighting-cms/
    Don't re-run it (you'd get duplicate-slug errors). Instead run the two
    migration files in order:
    ```
-   mysql -u youruser -p your_db < migration_002_science_depth.sql
-   mysql -u youruser -p your_db < migration_002_seed.sql
+   mysql -u youruser -p your_db < db/migration_002_science_depth.sql
+   mysql -u youruser -p your_db < db/migration_002_seed.sql
    ```
    The first adds the new columns/table; the second fills in the science
    content for the articles it covers (CRI, CCT, Lux, UGR, Flicker), adds
@@ -153,9 +91,9 @@ lighting-cms/
 
    Either way, finish with:
    ```
-   mysql -u youruser -p your_db < migration_003_image_urls.sql
-   mysql -u youruser -p your_db < migration_004_users_search.sql
-   mysql -u youruser -p your_db < migration_005_topic_subscriptions.sql
+   mysql -u youruser -p your_db < db/migration_003_image_urls.sql
+   mysql -u youruser -p your_db < db/migration_004_users_search.sql
+   mysql -u youruser -p your_db < db/migration_005_topic_subscriptions.sql
    ```
    `migration_003` adds the `image_url` column to `articles` and `tools`
    (safe to run even on a fresh DB from `schema.sql`, which already has the
@@ -177,6 +115,90 @@ lighting-cms/
    it), then visit:
    - `/admin/login.php` — the dashboard
    - `/public/index.php` — the live page
+
+### Migrations in order
+
+Run these on an existing database, in this order (all are safe to re-run unless noted):
+
+| File | What it does |
+|---|---|
+| `migration_002_science_depth.sql`, `migration_002_seed.sql` | Science columns, terminology matrix, Lumens article |
+| `migration_003_image_urls.sql` (`migration_003_images.sql` is the older variant of the same change; use one) | `image_url` on articles and tools |
+| `migration_004_users_search.sql` … `migration_011_admin_users_profile.sql` | Accounts, topic follows, roles, comments, audit log, contact messages, admin profiles |
+| `migration_012_admin_invite.sql` **and** `migration_012_article_local_images.sql` | Two unrelated files share number 012 (admin invite links; local article cover images). They touch different tables, so either order works. Run both. The numbers are kept as-is so existing environments still match their history. |
+| `migration_013_content_views.sql` | Unique-device view counts |
+| `migration_014_article_markdown.sql` | `articles.markdown_path` |
+| `php db/migrate_articles_to_markdown.php` | One-off: writes each article's DB fields to `art/articles/{slug}-{id}.md` |
+| `migration_015_article_cover_image.sql` | `articles.article_cover_url` |
+| `migration_016_dedupe_article_images.sql` | Repoints two deleted duplicate images to the copies that remain. **Run before deploying the cleaned `uploads/articles/`.** |
+| `migration_017_article_uuid.sql` then `php db/backfill_article_uuids.php` | `articles.uuid` (public, permanent, v4). **Run the migration once**, then the backfill (safe to re-run). Opens `/a/{uuid}`, a 301 to `/article/{slug}`. |
+| `migration_018_article_links.sql` | `article_links` table: two-way related articles (max 6 per article). Run once; re-running is harmless. |
+
+## Article Creator and Markdown articles
+
+Article bodies are **Markdown files**, not database text. The database keeps the
+metadata (slug, title, tag, excerpt, intro, cover images, `markdown_path`); the
+body lives in `art/articles/{slug}-{id}.md`.
+
+### Editing flow
+
+1. **Dashboard → Articles → Edit content** opens `/art/?article_id=ID` (CMS admins only).
+2. The editor loads the `.md` file and turns it into draggable blocks
+   (H1/H2/H3, paragraph, quote, code, list, image, table, divider, references).
+3. **Save** writes the file back and keeps `articles.markdown_path` in sync.
+   The **title belongs to the dashboard**: saving the body never changes
+   `articles.title`.
+4. `public/article.php` reads the file and renders it with
+   `includes/article_markdown.php`. If an article has no `.md` yet, the page falls back to the
+   legacy DB fields (why / physical / physio / psycho / ranges).
+
+The editor can also import `.md`, `.html`, `.docx` and `.pdf`, export a PDF, toggle
+LTR/RTL, and check links (admin-only, SSRF-hardened: public hosts on ports 80/443 only).
+
+### Standard article template
+
+```
+# Title                      (the leading H1 is hidden on the page; the hero shows the dashboard title)
+Intro paragraph.
+## Why it matters
+## Physical mechanism        (optional)
+## Physiological impact      (optional)
+## Psychological impact      (optional)
+## Recommended ranges        (table: Stage | Environment | Recommended range | Notes)
+## Test it live              (link to the SChools simulator)
+```
+
+### Supported syntax
+
+`#` `##` `###`, paragraphs, `---`, fenced code, `>` quotes, tables, flat lists,
+`**bold**`, `*italic*`, `[text](https://…)`, images, a References block, and the RTL flag.
+Any later `# H1` in the body is shown as an H2 (the page keeps a single `<h1>`).
+Not supported: inline `` `code` ``, nested lists, `####`, strikethrough, footnotes, raw HTML,
+and a literal `|` or line break inside a table cell (use `\|`).
+
+- **Images:** `![alt](articles/name.webp "optional caption"){width=60 align=left}`
+  (`align` = left / center / right; `width` = 10–100, a percentage of the text column). Paths are relative to `uploads/`;
+  external `http(s)` images also work. Other schemes (`javascript:`, `data:`) are never rendered.
+- **References:** a line `[References]` followed by `- [label](https://…)` lines renders as a
+  numbered "References" section.
+- **Arabic / RTL:** the first line `<!-- dir: rtl -->` switches the article to right-to-left and
+  the IBM Plex Sans Arabic font (Bold headlines, Medium subheads, Regular body), per
+  [SCbrand](https://shortcircuit.company/SCbrand).
+
+### Images and uploads
+
+Editor uploads go to `uploads/articles/` and are stored in the Markdown as
+`articles/<name>`. On upload, JPEG/PNG/WebP images are scaled to at most **1600 px** on the
+long edge and saved as **WebP** (SVG and GIF are stored untouched; if the PHP GD extension
+is missing the original is stored). Keep originals out of the repo.
+
+### Security notes for `/art`
+
+- `art/.htaccess` denies direct access to `articles/`, `includes/`, `vendor/` and any
+  `.md/.json/.lock/.env` file. Only `index.php`, `api/` and `assets/` are served.
+- Every `/art/api` write endpoint (save, delete, upload, import, export PDF) requires an admin
+  session **and** the `X-CSRF-Token` header (token is printed into `art/index.php`).
+- Never put `.env` in a zip or commit it (it is in `.gitignore`).
 
 ## Using the dashboard
 
@@ -352,7 +374,7 @@ mode.
 
 - Passwords are hashed with PHP's `password_hash()` (bcrypt) and checked
   with `password_verify()`.
-- All forms are protected with a per-session CSRF token.
+- All dashboard forms and all `/art/api` write requests are protected with a per-session CSRF token.
 - Uploaded images are renamed to random filenames on save; a `.htaccess`
   inside `uploads/` blocks PHP execution there as a safety net.
 - The public pages only ever query `is_published = 1` rows, so hiding

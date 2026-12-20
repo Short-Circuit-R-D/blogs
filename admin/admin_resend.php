@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan('users.update');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();

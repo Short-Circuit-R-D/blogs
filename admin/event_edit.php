@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan((int)($_GET['id'] ?? $_POST['id'] ?? 0) ? 'events.update' : 'events.create');
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 $event = ['id' => 0, 'name' => '', 'year' => date('Y'), 'description' => '', 'is_published' => 1, 'sort_order' => 0];

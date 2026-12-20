@@ -127,6 +127,7 @@ Typical article includes:
 - Optional formula box
 - **Recommended ranges** table: Stage / Environment / Range / Notes
 - Link out to a live simulator (for example SChools) — the simulator is not embedded
+- **Related articles** — up to 6 hand-picked links (compact rows) after the body, hidden when none; two-way, published articles only
 - Previous / next article
 - **Discussion** — logged-in comments
 - Topic follow (bell) so the reader is emailed when a new article with the same tag is published
@@ -141,6 +142,8 @@ Typical article includes:
 Pretty permalink:
 
 `https://blogs.shortcircuit.company/article/{slug}`
+
+Every article also has a permanent link that survives slug changes: `https://blogs.shortcircuit.company/a/{uuid}`. It redirects (301) to the article’s normal URL while the article is published, so search engines still see one address per article. The UUID is shown only to editors in the CMS.
 
 Search engines receive Article JSON-LD (headline, dates, image, publisher) and breadcrumb structured data.
 

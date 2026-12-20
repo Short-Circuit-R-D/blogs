@@ -1,0 +1,25 @@
+# Article Creator (/admin/art) lock-down
+# Only these are meant to be reachable over HTTP:
+#   index.php (editor host, requires an admin session), api/*.php, assets/*
+# Everything else (importer code, vendor libraries, lock files) is denied.
+
+DirectoryIndex index.php
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(articles|includes|vendor|uploads)(/|$) - [F,L]
+</IfModule>
+
+# Never serve data/dependency/doc files directly, wherever they sit.
+<IfModule mod_authz_core.c>
+  <FilesMatch "(?i)(\.(md|markdown|json|lock|env|ini|log|sql|bak|dist|yml|yaml|xml)$|^\.|~$)">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "(?i)(\.(md|markdown|json|lock|env|ini|log|sql|bak|dist|yml|yaml|xml)$|^\.|~$)">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>

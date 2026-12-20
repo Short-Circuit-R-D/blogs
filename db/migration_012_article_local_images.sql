@@ -12,4 +12,4 @@ UPDATE articles SET image_url = 'articles/Circadian_rhythm_labeled.jpg' WHERE sl
 UPDATE articles SET image_url = 'articles/Workspace_Setup.jpg' WHERE slug = 'vertical';
 UPDATE articles SET image_url = 'articles/Beautiful_sunset_view_from_my_office_desk.jpg' WHERE slug = 'exposure';
 UPDATE articles SET image_url = 'articles/Workspace_Looking_Out.jpg' WHERE slug = 'en-12464-1';
-UPDATE articles SET image_url = 'articles/Office_(Unsplash) (1).jpg' WHERE slug = 'comparing-age-groups';
+UPDATE articles SET image_url = 'articles/Office_(Unsplash).jpg' WHERE slug = 'comparing-age-groups';

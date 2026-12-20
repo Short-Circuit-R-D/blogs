@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan('events.update');
 
+$eventId = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();
     $imageId = (int)($_POST['image_id'] ?? 0);

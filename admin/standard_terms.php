@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
+requireCan('terms.view');
 
 $errors = [];
 
@@ -56,7 +57,7 @@ include __DIR__ . '/partials_header.php';
 <?php if (isset($_GET['saved'])): ?><div class="alert alert-ok">Saved.</div><?php endif; ?>
 <?php foreach ($errors as $err): ?><div class="alert"><?= e($err) ?></div><?php endforeach; ?>
 
-<form method="post" class="admin-form">
+<form method="post" class="panel-card">
   <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
 
   <table class="repeat-table" id="termsTable">

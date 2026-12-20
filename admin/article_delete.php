@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/article_markdown.php';
 requireLogin();
+requireCan('articles.delete_any');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();

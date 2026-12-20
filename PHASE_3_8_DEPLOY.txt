@@ -1,0 +1,37 @@
+Phases 3-8: open by UUID, related articles (editor + reader), API, docs
+(Phase 1+2 must already be live: migration_017 run and backfill showing "Still NULL: 0".)
+
+1. Back up the database and the project.
+2. Copy these files over the project (same paths):
+     .htaccess                               (CHANGED: one rewrite line, CRLF kept)
+     includes/functions.php
+     includes/article_links.php              (NEW)
+     includes/openapi.php
+     public/article.php
+     public/partials_related_articles.php    (NEW)
+     public/assets/css/site.css
+     admin/article_edit.php
+     admin/articles.php
+     admin/assets/admin.js
+     admin/assets/admin.css
+     art/index.php
+     art/includes/cms.php
+     api/index.php
+     api/README.md
+     db/schema.sql                           (fresh installs only; harmless otherwise)
+     db/migration_018_article_links.sql      (NEW)
+     README.md, WEBSITE.md
+   The code is safe to deploy BEFORE migration_018 (related articles stay hidden).
+3. Run ONCE:   mysql -u USER -p DBNAME < db/migration_018_article_links.sql
+4. Hard-refresh the browser (admin.js / admin.css / site.css changed).
+5. Integrity checks (all must be 0 / no rows):
+     SELECT COUNT(*) FROM articles WHERE uuid IS NULL;
+     SELECT uuid, COUNT(*) c FROM articles GROUP BY uuid HAVING c > 1;
+     SELECT a.* FROM article_links a LEFT JOIN article_links b
+       ON b.article_id = a.related_article_id AND b.related_article_id = a.article_id
+      WHERE b.id IS NULL;
+     SELECT * FROM article_links WHERE article_id = related_article_id;
+6. Test: /a/<uuid> -> 301 to /article/<slug>; /a/abc and a draft's uuid -> homepage;
+   attach A to B in admin: both list each other; remove clears both.
+Rollback: remove the "^a/" rewrite line (UUID links stop; nothing else changes);
+          DROP TABLE article_links;  (related articles disappear; nothing else changes)

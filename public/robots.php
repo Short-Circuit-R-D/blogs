@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/settings.php';
+
+$topicsOn = settingBool('community.topics_enabled', true);
 
 header('Content-Type: text/plain; charset=UTF-8');
 
@@ -27,8 +30,10 @@ echo "Allow: /og-image.png\n";
 echo "Allow: /sitemap.xml\n";
 echo "Allow: /sitemap-pages.xml\n";
 echo "Allow: /sitemap-articles.xml\n";
-echo "Allow: /sitemap-topics.xml\n\n";
+echo $topicsOn ? "Allow: /sitemap-topics.xml\n\n" : "\n";
 echo "Sitemap: {$sitemap}\n";
 echo 'Sitemap: ' . publicSiteUrl('sitemap-pages.xml') . "\n";
 echo 'Sitemap: ' . publicSiteUrl('sitemap-articles.xml') . "\n";
-echo 'Sitemap: ' . publicSiteUrl('sitemap-topics.xml') . "\n";
+if ($topicsOn) {
+    echo 'Sitemap: ' . publicSiteUrl('sitemap-topics.xml') . "\n";
+}

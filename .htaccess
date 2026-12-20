@@ -34,12 +34,13 @@ Options -Indexes
   RewriteRule ^sitemap-articles\.xml$ public/sitemap.php?type=articles [L,QSA]
   RewriteRule ^sitemap-topics\.xml$ public/sitemap.php?type=topics [L,QSA]
 
-  # The root DirectoryIndex points at /public, so explicitly select the
-  # standalone editor's own index when /art is opened.
+  # Legacy /art URLs redirect into /admin/art/ (via art/index.php).
+  # Raw Markdown drafts in art/articles/ stay here for DB compatibility and are blocked from HTTP.
   RewriteRule ^art/?$ art/index.php [L,QSA]
+  RewriteRule ^art/(articles|includes|vendor|uploads)(/|$) - [F,L]
+  RewriteRule ^art/.*\.(md|markdown|json|lock|env|ini|log|sql|bak|dist|ya?ml)$ - [F,L]
 
   # Requests already inside /public, /admin, /art, or /uploads pass through untouched.
-  # /art is the authenticated block-based article creator used by the CMS.
   RewriteRule ^(public|admin|art|uploads|api)(/|$) - [L]
 
   # Homepage: the project root is a real directory, so it must be rewritten
@@ -50,6 +51,10 @@ Options -Indexes
   # (prevents internal-redirect loops that Apache reports as 500).
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
+
+  # Permanent article link: /a/{uuid} -> article.php?uuid=... (301 to the slug URL).
+  # Any value is passed on; PHP validates it, so /a/abc behaves like an unknown article.
+  RewriteRule ^a/([^/]+)/?$ public/article.php?uuid=$1 [L,QSA]
 
   # Pretty article URLs: /article/colour-rendering → article.php?slug=…
   RewriteRule ^article/([A-Za-z0-9_-]+)/?$ public/article.php?slug=$1 [L,QSA]

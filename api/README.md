@@ -45,6 +45,8 @@ GET /api/v1
 
 ## Resources (CRUD)
 
+> Articles also carry a read-only `uuid` (permanent public id, set on create, never writable) and a `related` list on GET. Send `related_ids: [id, …]` (max 6, in order) on create or update to set the two-way related articles; `[]` clears them. Slugs shaped like a UUID are rejected (422). Paths still use the integer `{id}`.
+
 | Collection | Create | Read one | Update | Delete |
 |---|---|---|---|---|
 | `/articles` | POST | GET `/{id}` | PUT/PATCH `/{id}` | DELETE `/{id}` |

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/api.php';
+require_once __DIR__ . '/../includes/article_links.php';
 require_once __DIR__ . '/../includes/openapi.php';
 
 apiServeDocsIfRequested();
@@ -213,9 +214,13 @@ function apiV1Create(string $resource, array $cfg): void
     $data = apiPick($body, $cfg['writable'], $cfg['ints'] ?? [], $cfg['bools'] ?? []);
     apiRequireFields($data, $cfg['required']);
     apiV1Normalize($resource, $data, 0, $body);
+    if ($resource === 'articles') {
+        apiV1CheckRelated($body, 0); // reject bad related_ids before anything is written
+    }
     $id = apiInsert($cfg['table'], $data);
     if ($resource === 'articles') {
         apiV1SaveRanges($id, $body['ranges'] ?? null);
+        apiV1SaveRelated($id, $body);
     }
     if ($resource === 'admins') {
         apiV1InviteAdmin($id);
@@ -233,11 +238,17 @@ function apiV1Update(string $resource, array $cfg, int $id): void
         apiFail(404, 'not_found', 'Update a role at PUT /api/v1/roles/{role}.');
     }
     apiV1Normalize($resource, $data, $id, $body);
+    if ($resource === 'articles') {
+        apiV1CheckRelated($body, $id);
+    }
     if ($data) {
         apiUpdate($cfg['table'], $id, $data);
     }
     if ($resource === 'articles' && array_key_exists('ranges', $body)) {
         apiV1SaveRanges($id, $body['ranges']);
+    }
+    if ($resource === 'articles') {
+        apiV1SaveRelated($id, $body);
     }
     apiOk(apiV1Load($resource, $cfg, $id));
 }
@@ -257,6 +268,11 @@ function apiV1Load(string $resource, array $cfg, int $id): array
         $stmt = db()->prepare('SELECT id, article_id, user_id, body, created_at FROM article_comments WHERE article_id = ? ORDER BY created_at ASC');
         $stmt->execute([$id]);
         $row['comments'] = $stmt->fetchAll();
+        // Related articles in the editor's order (drafts included: this is the admin API).
+        $row['related'] = array_map(
+            fn($r) => ['id' => (int)$r['id'], 'uuid' => $r['uuid'] ?? null, 'slug' => $r['slug'], 'title' => $r['title'], 'is_published' => (bool)$r['is_published']],
+            getRelatedArticles($id, false)
+        );
     }
     if ($resource === 'events') {
         $stmt = db()->prepare('SELECT * FROM event_images WHERE event_id = ? ORDER BY sort_order ASC, id ASC');
@@ -272,7 +288,13 @@ function apiV1Normalize(string $resource, array &$data, int $id, array $body): v
         $existing = $id ? apiFetch('articles', $id) : null;
         $title = (string)($data['title'] ?? ($existing['title'] ?? ''));
         if (isset($data['slug']) || isset($data['title']) || $id === 0) {
+            if (isUuidV4(slugify((string)($data['slug'] ?? $title)))) {
+                apiFail(422, 'validation_error', 'slug cannot look like a UUID (it would clash with /a/{uuid} links).');
+            }
             $data['slug'] = apiUniqueSlug('articles', (string)($data['slug'] ?? $title), $id);
+        }
+        if ($id === 0 && articleUuidColumnExists()) {
+            $data['uuid'] = newUuidV4(); // set once on create; not in 'writable', so the API can never change it
         }
         if ($id === 0 && !isset($data['why_text'])) {
             $data['why_text'] = '';
@@ -328,6 +350,45 @@ function apiV1Normalize(string $resource, array &$data, int $id, array $body): v
             $data['password_hash'] = password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT);
             $data['email_verified_at'] = null;
         }
+    }
+}
+
+/** Validate the optional related_ids[] of an article write; nothing is saved here. */
+function apiV1CheckRelated(array $body, int $articleId): void
+{
+    if (!array_key_exists('related_ids', $body)) {
+        return;
+    }
+    if (!is_array($body['related_ids'])) {
+        apiFail(422, 'validation_error', 'related_ids must be an array of article ids.');
+    }
+    if (!articleLinksTableExists()) {
+        apiFail(422, 'validation_error', 'Related articles are not enabled yet (run db/migration_018_article_links.sql).');
+    }
+    try {
+        validateRelatedIds(db(), $body['related_ids'], $articleId);
+    } catch (InvalidArgumentException $e) {
+        apiFail(422, 'validation_error', $e->getMessage());
+    }
+}
+
+/** Replace the article's related list (two-way) when related_ids is present; atomic. */
+function apiV1SaveRelated(int $articleId, array $body): void
+{
+    if (!array_key_exists('related_ids', $body) || !is_array($body['related_ids'])) {
+        return;
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        setArticleRelations($pdo, $articleId, $body['related_ids']);
+        $pdo->commit();
+    } catch (InvalidArgumentException $e) {
+        $pdo->rollBack();
+        apiFail(422, 'validation_error', $e->getMessage());
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
     }
 }
 

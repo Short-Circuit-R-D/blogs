@@ -1,0 +1,18 @@
+Phase 1+2: article UUID (column + new articles get one + backfill)
+
+1. Back up the database.
+2. Copy these files over the project (same paths):
+     includes/functions.php
+     admin/article_edit.php
+     api/index.php
+     db/schema.sql                      (fresh installs only; harmless otherwise)
+     db/migration_017_article_uuid.sql  (new)
+     db/backfill_article_uuids.php      (new)
+   The code is safe to deploy BEFORE the migration (it just skips the UUID).
+3. Run ONCE:   mysql -u USER -p DBNAME < db/migration_017_article_uuid.sql
+4. Run:        php db/backfill_article_uuids.php
+   Expected:   "Still NULL: 0" and "Duplicate UUIDs: 0"  (safe to re-run)
+5. Check:      SELECT id, slug, uuid FROM articles;
+6. Create a test article in the admin: it must get a UUID.
+Nothing visitors see changes in this phase.
+Rollback: ALTER TABLE articles DROP INDEX uq_articles_uuid, DROP COLUMN uuid;
