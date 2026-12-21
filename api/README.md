@@ -60,7 +60,6 @@ GET /api/v1
 | `/topics` | POST | GET `/{id}` | PUT/PATCH | DELETE |
 | `/users` | POST | GET `/{id}` | PUT/PATCH | DELETE |
 | `/contacts` | POST | GET `/{id}` | PUT/PATCH | DELETE |
-| `/admins` | POST (sends invite email) | GET `/{id}` | PUT/PATCH | DELETE |
 | `/roles` | — | GET `/{role}` | PUT/PATCH `/{role}` | — |
 
 List endpoints accept `?page=1&per_page=20&q=search`.  
@@ -69,7 +68,6 @@ Topics accept `?status=pending|approved|rejected`.
 
 `password_hash`, `invite_token_hash`, and `unsubscribe_token` are never returned.
 
-Creating an admin sends the same one-time confirm-email invite as the dashboard. They cannot log in to `/admin` until they confirm.
 
 ---
 

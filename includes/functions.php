@@ -516,104 +516,26 @@ function ensureFrontendSchema(): void
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
 
-        ensureAdminUsersSchema($pdo);
     } catch (\Throwable $e) {
         // Don't block the public site if the account can't ALTER TABLE.
     }
 }
 
-/** Extra profile columns on CMS `admin_users` so contact mail has a real inbox per admin. */
-function ensureAdminUsersSchema(?PDO $pdo = null): void
-{
-    static $done = false;
-    if ($done) return;
-    $done = true;
-    $pdo = $pdo ?: db();
-
-    try {
-        $pdo->exec('ALTER TABLE admin_users MODIFY username VARCHAR(190) NOT NULL');
-    } catch (\Throwable $e) {
-        // Already wide enough, or no ALTER privilege.
-    }
-
-    $cols = [
-        'name'       => 'ALTER TABLE admin_users ADD COLUMN name VARCHAR(120) NOT NULL DEFAULT \'\' AFTER password_hash',
-        'email'      => 'ALTER TABLE admin_users ADD COLUMN email VARCHAR(190) DEFAULT NULL AFTER name',
-        'phone'      => 'ALTER TABLE admin_users ADD COLUMN phone VARCHAR(40) DEFAULT NULL AFTER email',
-        'company'    => 'ALTER TABLE admin_users ADD COLUMN company VARCHAR(160) DEFAULT NULL AFTER phone',
-        'title'      => 'ALTER TABLE admin_users ADD COLUMN title VARCHAR(120) DEFAULT NULL AFTER company',
-        'is_active'  => 'ALTER TABLE admin_users ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER title',
-        'email_verified_at' => 'ALTER TABLE admin_users ADD COLUMN email_verified_at DATETIME DEFAULT NULL AFTER is_active',
-        'invite_token_hash' => 'ALTER TABLE admin_users ADD COLUMN invite_token_hash VARCHAR(64) DEFAULT NULL AFTER email_verified_at',
-        'invite_expires_at' => 'ALTER TABLE admin_users ADD COLUMN invite_expires_at DATETIME DEFAULT NULL AFTER invite_token_hash',
-        'updated_at' => 'ALTER TABLE admin_users ADD COLUMN updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at',
-        'reset_token_hash' => 'ALTER TABLE admin_users ADD COLUMN reset_token_hash VARCHAR(64) DEFAULT NULL AFTER invite_expires_at',
-        'reset_expires_at' => 'ALTER TABLE admin_users ADD COLUMN reset_expires_at DATETIME DEFAULT NULL AFTER reset_token_hash',
-    ];
-    foreach ($cols as $name => $ddl) {
-        try {
-            $exists = $pdo->query('SHOW COLUMNS FROM admin_users LIKE ' . $pdo->quote($name))->fetch();
-            if (!$exists) {
-                $pdo->exec($ddl);
-            }
-        } catch (\Throwable $e) {
-            // Continue; login must still work.
-        }
-    }
-
-    try {
-        $idx = $pdo->query("SHOW INDEX FROM admin_users WHERE Key_name = 'uniq_admin_email'")->fetch();
-        if (!$idx) {
-            $pdo->exec('ALTER TABLE admin_users ADD UNIQUE KEY uniq_admin_email (email)');
-        }
-    } catch (\Throwable $e) {
-        // Duplicate emails would block the unique key; skip.
-    }
-
-    try {
-        $pdo->exec(
-            "UPDATE admin_users
-             SET email = username
-             WHERE (email IS NULL OR email = '')
-               AND username LIKE '%@%'"
-        );
-        $pdo->exec(
-            "UPDATE admin_users
-             SET email_verified_at = COALESCE(email_verified_at, created_at)
-             WHERE email_verified_at IS NULL
-               AND (invite_token_hash IS NULL OR invite_token_hash = '')"
-        );
-    } catch (\Throwable $e) {
-        // Ignore backfill failures.
-    }
-}
-
-/** CMS admins (`admin_users`) who should receive Contact Us emails. */
+/** Who receives Contact Us emails: active users whose role gives them contacts.view. */
 function contactAdminRecipients(): array
 {
-    ensureAdminUsersSchema();
+    require_once __DIR__ . '/permissions.php';
     $recipients = [];
-    $seen = [];
     try {
-        $rows = db()->query(
-            "SELECT name, email FROM admin_users
-             WHERE is_active = 1
-               AND email_verified_at IS NOT NULL
-               AND email IS NOT NULL AND email != ''"
-        )->fetchAll();
+        $rows = db()->query('SELECT id, name, email FROM users WHERE is_active = 1')->fetchAll();
         foreach ($rows as $row) {
             $email = strtolower(trim((string)$row['email']));
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || isset($seen[$email])) {
-                continue;
-            }
-            $seen[$email] = true;
-            $recipients[] = [
-                'name'  => trim((string)$row['name']),
-                'email' => $email,
-            ];
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || substr($email, -8) === '.invalid') continue;
+            if (!userCan((int)$row['id'], 'contacts.view')) continue;
+            $recipients[] = ['name' => trim((string)$row['name']), 'email' => $email];
         }
     } catch (\Throwable $e) {
-        // Table may still be migrating.
+        error_log('[contact] recipients: ' . $e->getMessage());
     }
     return $recipients;
 }
@@ -624,7 +546,7 @@ function contactAdminEmails(): array
     return array_column(contactAdminRecipients(), 'email');
 }
 
-/** Email a stored contact-form row to every CMS admin_users inbox. Returns how many sends succeeded. */
+/** Email a stored contact-form row to every dashboard user who can read contacts. Returns how many sends succeeded. */
 function notifyContactAdmins(array $msg): int
 {
     require_once __DIR__ . '/mailer.php';
@@ -680,76 +602,23 @@ function notifyContactAdmins(array $msg): int
     return $sent;
 }
 
-function adminInviteConfirmUrl(string $token): string
-{
-    return rtrim(PUBLIC_SITE_URL, '/') . '/admin/confirm?token=' . rawurlencode($token);
-}
+/* ---------- Forgot password (emailed one-time link) ---------- */
 
-function issueAdminInviteToken(int $adminId): string
-{
-    $token = bin2hex(random_bytes(32));
-    $hash = hash('sha256', $token);
-    $expires = (new DateTimeImmutable('+72 hours'))->format('Y-m-d H:i:s');
-    db()->prepare(
-        'UPDATE admin_users
-         SET invite_token_hash = ?, invite_expires_at = ?, email_verified_at = NULL
-         WHERE id = ?'
-    )->execute([$hash, $expires, $adminId]);
-    return $token;
-}
-
-function sendAdminInviteEmail(array $admin, string $token, string $inviterName = ''): bool
+/** Emails a one-time link (60 minutes) to choose a new password. */
+function sendPasswordReset(array $user): bool
 {
     require_once __DIR__ . '/mailer.php';
-    $url = adminInviteConfirmUrl($token);
-    $hello = trim((string)($admin['name'] ?? '')) !== '' ? 'Hi ' . e($admin['name']) . ',' : 'Hi,';
-    $by = $inviterName !== '' ? ' by ' . e($inviterName) : '';
-    $body = '<p>' . $hello . '</p>'
-        . '<p>You were invited' . $by . ' to manage the Short Circuit Company lighting blog CMS.</p>'
-        . '<p>Use this one-time link to confirm your email and set your password. You cannot open the dashboard until you confirm.</p>'
-        . emailButton($url, 'Confirm CMS access')
-        . '<p>The link expires in 72 hours and works only once. If you were not expecting this invite, you can ignore this email.</p>';
-    return sendMail(
-        (string)$admin['email'],
-        'Confirm your Short Circuit CMS access',
-        siteEmailLayout('Confirm your CMS access', $body, [
-            'preheader' => 'One-time link to activate your Short Circuit lighting CMS login.',
-        ])
-    );
-}
-
-/* ---------- Admin forgot-password (emailed one-time link) ---------- */
-
-function adminResetUrl(string $token): string
-{
-    return rtrim(PUBLIC_SITE_URL, '/') . '/admin/reset?token=' . rawurlencode($token);
-}
-
-/** Stores a hashed one-time reset token (valid 60 minutes) and returns the raw token for the email link. */
-function issueAdminResetToken(int $adminId): string
-{
     $token = bin2hex(random_bytes(32));
     $expires = (new DateTimeImmutable('+60 minutes'))->format('Y-m-d H:i:s');
-    db()->prepare('UPDATE admin_users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?')
-        ->execute([hash('sha256', $token), $expires, $adminId]);
-    return $token;
-}
-
-function sendAdminResetEmail(array $admin, string $token): bool
-{
-    require_once __DIR__ . '/mailer.php';
-    $hello = trim((string)($admin['name'] ?? '')) !== '' ? 'Hi ' . e($admin['name']) . ',' : 'Hi,';
-    $body = '<p>' . $hello . '</p>'
-        . '<p>We received a request to reset the password for your Short Circuit Company CMS login (<strong>' . e((string)$admin['username']) . '</strong>).</p>'
-        . emailButton(adminResetUrl($token), 'Choose a new password')
-        . '<p>This link expires in 60 minutes and works only once. If you did not ask for this, ignore this email: your password stays the same.</p>';
-    return sendMail(
-        (string)$admin['email'],
-        'Reset your Short Circuit CMS password',
-        siteEmailLayout('Reset your CMS password', $body, [
-            'preheader' => 'One-time link to choose a new CMS password. Expires in 60 minutes.',
-        ])
-    );
+    db()->prepare('UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?')
+        ->execute([hash('sha256', $token), $expires, (int)$user['id']]);
+    $url = rtrim(PUBLIC_SITE_URL, '/') . '/reset?token=' . $token;
+    $body = '<p>Hi ' . e((string)$user['name']) . ',</p>'
+        . '<p>We received a request to reset the password for your Short Circuit account.</p>'
+        . emailButton($url, 'Choose a new password')
+        . '<p>This link expires in 60 minutes and works only once. If you did not ask for this, ignore this email.</p>';
+    return sendMail((string)$user['email'], 'Reset your Short Circuit password',
+        siteEmailLayout('Reset your password', $body), ['category' => 'transactional']);
 }
 
 /**
@@ -1791,3 +1660,15 @@ function iconSvg(string $key): string
 }
 
 ensureFrontendSchema();
+
+/** Local (password) accounts are for old users only: off unless .env has LOCAL_ACCOUNTS=1. */
+function localAccountsEnabled(): bool
+{
+    return in_array(strtolower(trim((string)getenv('LOCAL_ACCOUNTS'))), ['1', 'true', 'yes', 'on'], true);
+}
+
+/** Where new accounts are created. */
+function accountsUrl(): string
+{
+    return trim((string)getenv('ACCOUNTS_URL')) ?: 'https://accounts.shortcircuit.company';
+}

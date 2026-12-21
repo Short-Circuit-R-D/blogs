@@ -493,10 +493,6 @@ function oidcLogoutUrl(?string $idTokenHint): ?string
 function oidcFail(string $message, string $logDetail = ''): void
 {
     oidcLog('failed', $logDetail !== '' ? $logDetail : $message);
-    if (($GLOBALS['oidc_purpose'] ?? '') === 'admin') {   // the flow was started from the dashboard login
-        $_SESSION['oidc_admin_error'] = $message;
-        redirect(appRootBase() . '/admin/login.php');
-    }
     $_SESSION['oidc_error'] = $message;
     redirect('login.php');
 }

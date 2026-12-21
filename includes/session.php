@@ -32,37 +32,16 @@ function scSyncAdminSession(): void
 {
     $u = $_SESSION['user'] ?? null;
     if (!$u) {
-        if (empty($_SESSION['admin_local'])) unset($_SESSION['admin']); // local = emergency username/password login
+        unset($_SESSION['admin']);
         return;
     }
     try {
         // Users + roles decide. Any active account with admin.access gets the dashboard.
-        if (userCan((int)$u['id'], 'admin.access')) {
-            $st = db()->prepare('SELECT legacy_admin_id FROM users WHERE id = ?');
-            $st->execute([(int)$u['id']]);
-            $_SESSION['admin'] = ['user_id' => (int)$u['id'], 'id' => (int)$st->fetchColumn(), 'username' => $u['email'],
-                'name' => $u['name'], 'email' => $u['email']];
-            return;
-        }
-        // Transition: old CMS Staff logins keep working until their real account gets a role.
-        $cols = 'a.id, a.username, a.name, a.email';
-        // Linked account first. An e-mail match counts only when the provider verified the address (OIDC).
-        $st = db()->prepare("SELECT $cols FROM users u JOIN admin_users a ON a.id = u.legacy_admin_id WHERE u.id = ? AND a.is_active = 1");
-        $st->execute([(int)$u['id']]);
-        $admin = $st->fetch();
-        if (!$admin && !empty($_SESSION['oidc_login'])) {
-            $st = db()->prepare("SELECT $cols FROM admin_users a WHERE LOWER(a.email) = LOWER(?) AND a.is_active = 1");
-            $st->execute([(string)$u['email']]);
-            $rows = $st->fetchAll();
-            $admin = count($rows) === 1 ? $rows[0] : null;
-        }
-        $linked = $admin ? adminLinkedUser($admin) : null;
-        if (!$linked || !userCan((int)$linked['id'], 'admin.access')) {
+        if (!userCan((int)$u['id'], 'admin.access')) {
             unset($_SESSION['admin']);
             return;
         }
-        $_SESSION['admin'] = ['user_id' => (int)$linked['id'], 'id' => (int)$admin['id'], 'username' => $admin['username'],
-            'name' => $admin['name'] ?? '', 'email' => $admin['email'] ?? ''];
+        $_SESSION['admin'] = ['user_id' => (int)$u['id'], 'username' => $u['email'], 'name' => $u['name'], 'email' => $u['email']];
     } catch (Throwable $e) {
         error_log('[session] admin sync: ' . $e->getMessage());
         unset($_SESSION['admin']);

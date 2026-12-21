@@ -50,16 +50,6 @@ if (empty($claims['email']) || (!isset($claims['idp_roles']) && in_array('idp_ro
 }
 $identity = oidcIdentity($claims, $userinfo);
 
-// Started from the dashboard login (admin/oidc_login): match a CMS admin account, never create or change anyone.
-if ($GLOBALS['oidc_purpose'] === 'admin') {
-    require_once __DIR__ . '/../includes/oidc_admin.php';
-    $adm = oidcAdminSignIn($identity, $cfg);
-    if (!$adm['ok']) oidcFail($adm['error'], 'admin: ' . $adm['detail'] . ' (' . $identity['email'] . ')');
-    oidcAdminStartSession($adm['admin'], $adm['linked_id'], !empty($ex['tokens']['id_token']) ? (string)$ex['tokens']['id_token'] : null);
-    oidcLog('ok', 'admin=' . (int)$adm['admin']['id'] . ' ' . $identity['email']);
-    redirect(appRootBase() . '/admin/dashboard.php');
-}
-
 $found = oidcFindOrCreateUser($identity, $cfg);
 if (!$found['ok']) oidcFail($found['error'], 'user: ' . $found['error'] . ' (' . $identity['email'] . ')');
 $user = $found['user'];

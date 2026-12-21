@@ -377,7 +377,6 @@ Use **Authorize** in Swagger UI so Try it out sends the header.
 - Lists: `page` (default 1), `per_page` (default 20, max 100), `q` search.
 - `password_hash`, `invite_token_hash`, and `unsubscribe_token` are never returned.
 - If the host only allows GET/POST, send `POST` with `X-HTTP-Method-Override: PUT|PATCH|DELETE`.
-- Creating an admin sends the same one-time confirm-email invite as the dashboard.
 MD,
             'contact' => [
                 'name' => 'Short Circuit Company',
@@ -401,7 +400,6 @@ MD,
             ['name' => 'Topics', 'description' => 'Moderated community topics'],
             ['name' => 'Users', 'description' => 'Public site accounts'],
             ['name' => 'Contacts', 'description' => 'Contact Us messages'],
-            ['name' => 'Admins', 'description' => 'CMS admin users (invite on create)'],
             ['name' => 'Roles', 'description' => 'Role permission flags (string primary key)'],
         ],
         'security' => [
@@ -691,12 +689,6 @@ MD,
                 'patchOp' => 'patchContact',
                 'deleteOp' => 'deleteContact',
             ]),
-            '/admins' => oasCrudCollection('Admins', 'admins', 'Admin', 'AdminWrite', $pageQ, [
-                'createDescription' => 'Creates a CMS admin and emails a one-time confirm link (72h). They cannot log in to /admin until they set a password via that link.',
-            ]),
-            '/admins/{id}' => oasCrudItem('Admins', 'admins', 'Admin', 'AdminWrite', $idParam, [
-                'deleteOp' => 'deleteAdmin',
-            ]),
             '/roles' => [
                 'get' => [
                     'tags' => ['Roles'],
@@ -879,7 +871,7 @@ function apiOpenApiComponents(): array
             'Forbidden' => oasJson($error, 'Not allowed'),
             'NotFound' => oasJson($error, 'Record not found'),
             'Validation' => oasJson($error, 'Validation error'),
-            'Conflict' => oasJson($error, 'Conflict (e.g. cannot delete the last CMS admin)'),
+            'Conflict' => oasJson($error, 'Conflict'),
             'ServerError' => oasJson($error, 'Server or database error'),
             'TokenMissing' => oasJson($error, 'API_TOKEN is not configured in .env'),
         ],
@@ -1217,36 +1209,6 @@ function apiOpenApiComponents(): array
                         ],
                     ],
                     oasRef('ContactWrite'),
-                ],
-            ],
-            'AdminWrite' => [
-                'type' => 'object',
-                'required' => ['username', 'name', 'email'],
-                'properties' => [
-                    'username' => ['type' => 'string', 'maxLength' => 190],
-                    'name' => ['type' => 'string', 'maxLength' => 120],
-                    'email' => ['type' => 'string', 'format' => 'email', 'maxLength' => 190],
-                    'phone' => ['type' => 'string', 'maxLength' => 40, 'nullable' => true],
-                    'company' => ['type' => 'string', 'maxLength' => 160, 'nullable' => true],
-                    'title' => ['type' => 'string', 'maxLength' => 120, 'nullable' => true],
-                    'is_active' => oasFlag('Can sign in after email confirmation.'),
-                ],
-            ],
-            'Admin' => [
-                'type' => 'object',
-                'properties' => [
-                    'id' => ['type' => 'integer'],
-                    'username' => ['type' => 'string'],
-                    'name' => ['type' => 'string'],
-                    'email' => ['type' => 'string', 'nullable' => true],
-                    'phone' => ['type' => 'string', 'nullable' => true],
-                    'company' => ['type' => 'string', 'nullable' => true],
-                    'title' => ['type' => 'string', 'nullable' => true],
-                    'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
-                    'email_verified_at' => $dt,
-                    'invite_expires_at' => $dt,
-                    'created_at' => $dt,
-                    'updated_at' => $dt,
                 ],
             ],
             'RoleWrite' => [

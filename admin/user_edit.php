@@ -39,13 +39,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user['name']      = trim($_POST['name'] ?? '');
     $user['email']     = trim($_POST['email'] ?? '');
     $user['is_active'] = $isSelf ? 1 : (isset($_POST['is_active']) ? 1 : 0);
-    $password          = $_POST['password'] ?? '';
+    $password          = localAccountsEnabled() ? (string)($_POST['password'] ?? '') : '';
     $wantedRoles       = array_map('intval', (array)($_POST['roles'] ?? []));
     $wantPreapproved   = isset($_POST['is_preapproved']);
 
     if ($user['name'] === '')  $errors[] = 'Name is required.';
     if ($user['email'] === '' || !filter_var($user['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'A valid email is required.';
-    if ($isNew && strlen($password) < 8) $errors[] = 'Password must be at least 8 characters for a new account.';
+    if (localAccountsEnabled() && $isNew && strlen($password) < 8) $errors[] = 'Password must be at least 8 characters for a new account.';
     if ($password !== '' && strlen($password) < 8) $errors[] = 'Password must be at least 8 characters.';
     if ($id && !$user['is_active'] && ($g = rbacGuardUserRemoval($me, $id))) $errors[] = $g;
 
@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $targetId = $id;
         } else {
             $pdo->prepare("INSERT INTO users (name, email, role, is_preapproved, is_active, password_hash, is_subscribed, unsubscribe_token) VALUES (?,?,'client',0,?,?,0,?)")
-                ->execute([$user['name'], $user['email'], $user['is_active'], password_hash($password, PASSWORD_DEFAULT), bin2hex(random_bytes(24))]);
+                ->execute([$user['name'], $user['email'], $user['is_active'], $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null, bin2hex(random_bytes(24))]);
             $targetId = (int)$pdo->lastInsertId();
         }
 
@@ -119,9 +119,11 @@ include __DIR__ . '/partials_header.php';
     </label>
   </div>
 
+  <?php if (localAccountsEnabled()): ?>
   <label><?= $isNew ? 'Password' : 'New password' ?> <span class="hint"><?= $isNew ? '(8+ characters)' : '(leave blank to keep current password)' ?></span>
     <input type="password" name="password" autocomplete="new-password">
   </label>
+  <?php endif; ?>
 
   <?php if ($canRoles): ?>
   <fieldset style="border:1px solid #d9dfe7;border-radius:8px;padding:12px 16px;margin:12px 0;">

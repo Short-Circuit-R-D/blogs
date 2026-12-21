@@ -77,9 +77,6 @@ function apiV1Dispatch(array $segments, string $method): void
         apiV1Update($resource, $cfg, $id);
     }
     if ($method === 'DELETE') {
-        if ($resource === 'admins') {
-            apiV1DeleteAdmin($id);
-        }
         apiDelete($cfg['table'], $id);
         apiOk(['deleted' => true, 'id' => $id]);
     }
@@ -110,7 +107,6 @@ function apiV1Catalog(): void
             'CRUD /api/v1/users' => 'Public accounts (password_hash never returned)',
             'CRUD /api/v1/contacts' => 'Contact Us messages',
             'GET|PATCH /api/v1/roles' => 'Role permissions',
-            'CRUD /api/v1/admins' => 'CMS admins (invite on create; secrets stripped)',
         ],
     ]);
 }
@@ -188,14 +184,6 @@ function apiV1Resources(): array
             'search' => ['name', 'email', 'company', 'message'],
             'order' => 'created_at DESC',
         ],
-        'admins' => [
-            'table' => 'admin_users',
-            'writable' => ['username', 'name', 'email', 'phone', 'company', 'title', 'is_active'],
-            'required' => ['username', 'name', 'email'],
-            'bools' => ['is_active'],
-            'search' => ['username', 'name', 'email', 'company', 'title'],
-            'order' => 'created_at DESC',
-        ],
         'roles' => [
             'table' => 'role_permissions',
             'writable' => ['can_post_topics', 'can_moderate_topics', 'auto_publish_topics'],
@@ -221,9 +209,6 @@ function apiV1Create(string $resource, array $cfg): void
     if ($resource === 'articles') {
         apiV1SaveRanges($id, $body['ranges'] ?? null);
         apiV1SaveRelated($id, $body);
-    }
-    if ($resource === 'admins') {
-        apiV1InviteAdmin($id);
     }
     $row = apiV1Load($resource, $cfg, $id);
     header('Location: ' . appUrl('api/v1/' . $resource . '/' . $id));
@@ -327,12 +312,12 @@ function apiV1Normalize(string $resource, array &$data, int $id, array $body): v
         }
         if ($id === 0) {
             $data['unsubscribe_token'] = bin2hex(random_bytes(24));
-            $password = (string)($body['password'] ?? '');
+            $password = localAccountsEnabled() ? (string)($body['password'] ?? '') : '';
             $data['password_hash'] = $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null;
             if (!isset($data['role'])) {
                 $data['role'] = 'client';
             }
-        } elseif (isset($body['password']) && $body['password'] !== '') {
+        } elseif (localAccountsEnabled() && isset($body['password']) && $body['password'] !== '') {
             if (strlen((string)$body['password']) < 8) {
                 apiFail(422, 'validation_error', 'Password must be at least 8 characters.');
             }
@@ -341,15 +326,6 @@ function apiV1Normalize(string $resource, array &$data, int $id, array $body): v
     }
     if ($resource === 'contacts' && isset($data['email']) && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
         apiFail(422, 'validation_error', 'A valid email is required.');
-    }
-    if ($resource === 'admins') {
-        if (isset($data['email']) && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-            apiFail(422, 'validation_error', 'A valid email is required.');
-        }
-        if ($id === 0) {
-            $data['password_hash'] = password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT);
-            $data['email_verified_at'] = null;
-        }
     }
 }
 
@@ -416,26 +392,6 @@ function apiV1SaveRanges(int $articleId, $ranges): void
         }
         $ins->execute([$articleId, $stage, $env, $range, apiStr($r['notes'] ?? '', 255) ?: null, $i]);
     }
-}
-
-function apiV1InviteAdmin(int $id): void
-{
-    $admin = apiFetch('admin_users', $id);
-    if (!$admin || empty($admin['email'])) {
-        return;
-    }
-    $token = issueAdminInviteToken($id);
-    sendAdminInviteEmail($admin, $token, 'API');
-}
-
-function apiV1DeleteAdmin(int $id): void
-{
-    $remaining = (int)db()->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
-    if ($remaining <= 1) {
-        apiFail(409, 'conflict', 'Cannot delete the last CMS admin.');
-    }
-    apiDelete('admin_users', $id);
-    apiOk(['deleted' => true, 'id' => $id]);
 }
 
 function apiV1Roles(?string $role, string $method): void

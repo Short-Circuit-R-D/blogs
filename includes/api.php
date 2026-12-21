@@ -165,6 +165,7 @@ function apiStripSecrets(array $row): array
     unset(
         $row['password_hash'],
         $row['invite_token_hash'],
+            $row['reset_token_hash'],
         $row['unsubscribe_token']
     );
     return $row;

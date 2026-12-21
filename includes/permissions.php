@@ -164,37 +164,3 @@ function userCanOwnOrAny(int $uid, string $base, ?int $ownerUserId): bool
     return userCan($uid, $base . '_any') || ($ownerUserId !== null && $ownerUserId === $uid && userCan($uid, $base . '_own'));
 }
 
-/**
- * The `users` row that a CMS login (admin_users) acts as. Created on first login if the merge never made one;
- * a brand-new link gets NO staff role, so it has no dashboard access until a Super Admin assigns one.
- */
-function adminLinkedUser(array $adminRow): ?array
-{
-    $pdo = db();
-    $st = $pdo->prepare('SELECT * FROM users WHERE legacy_admin_id = ?');
-    $st->execute([(int)$adminRow['id']]);
-    $u = $st->fetch();
-    if ($u) return $u;
-
-    $email = trim((string)($adminRow['email'] ?? ''));
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) $email = 'admin-' . (int)$adminRow['id'] . '@admin.invalid';
-    $chk = $pdo->prepare('SELECT id FROM users WHERE email = ?');
-    $chk->execute([$email]);
-    if ($chk->fetch()) $email = 'admin-' . (int)$adminRow['id'] . '@admin.invalid';
-
-    $name = trim((string)($adminRow['name'] ?? '')) ?: (string)$adminRow['username'];
-    $ins = $pdo->prepare(
-        "INSERT INTO users (name, email, role, is_active, password_hash, is_subscribed, unsubscribe_token, username, legacy_admin_id)
-         VALUES (?,?, 'client', 1, NULL, 0, ?, ?, ?)"
-    );
-    foreach ([substr((string)$adminRow['username'], 0, 190), null] as $uname) {   // second try without a username if it is taken
-        try {
-            $ins->execute([$name, $email, bin2hex(random_bytes(24)), $uname, (int)$adminRow['id']]);
-            break;
-        } catch (Throwable $e) {
-            if ($uname === null) return null;
-        }
-    }
-    $st->execute([(int)$adminRow['id']]);
-    return $st->fetch() ?: null;
-}

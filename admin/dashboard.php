@@ -73,7 +73,6 @@ $actionGroups = [
         'desc'  => 'Control access, accounts and site switches.',
         'items' => [
             ['show' => can('users.view'), 'href' => 'users', 'icon' => 'users', 'label' => 'Site Users', 'sub' => 'Public members, roles & email subscribers', 'primary' => false],
-            ['show' => can('users.view'), 'href' => 'admins', 'icon' => 'staff', 'label' => 'CMS Staff', 'sub' => 'Staff accounts with dashboard login', 'primary' => false],
             ['show' => can('roles.view'), 'href' => 'roles', 'icon' => 'roles', 'label' => 'Roles & Permissions', 'sub' => 'Define who can edit, publish or manage', 'primary' => false],
             ['show' => can('settings.view'), 'href' => 'settings', 'icon' => 'settings', 'label' => 'Settings', 'sub' => 'Feature switches, review & taxonomy rules', 'primary' => false],
         ],

@@ -21,7 +21,7 @@ $pageTitle = 'Contact Messages';
 $activeNav = 'contacts';
 include __DIR__ . '/partials_header.php';
 ?>
-<p class="page-sub">Messages sent from the public Contact Us page. Each submission is stored here and emailed to active CMS staff.</p>
+<p class="page-sub">Messages sent from the public Contact Us page. Each submission is stored here and emailed to users who can read contact messages.</p>
 
 <div class="toolbar">
   <div class="filter-tabs" role="tablist" aria-label="Filter messages by read status">

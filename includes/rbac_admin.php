@@ -79,7 +79,7 @@ function rbacUser(int $id): ?array
     $st->execute([$id]);
     $u = $st->fetch();
     if (!$u) return null;
-    unset($u['password_hash'], $u['invite_token_hash']);
+    unset($u['password_hash'], $u['invite_token_hash'], $u['reset_token_hash']);
     return $u;
 }
 
