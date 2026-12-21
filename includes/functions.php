@@ -365,8 +365,8 @@ function shouldRecordContentView(): bool
  */
 function recordContentView(string $type, int $id): int
 {
-    $type = $type === 'event' ? 'event' : 'article';
-    $table = $type === 'event' ? 'events' : 'articles';
+    $type = in_array($type, ['event', 'topic'], true) ? $type : 'article';
+    $table = ['event' => 'events', 'topic' => 'discussion_topics', 'article' => 'articles'][$type];
     $pdo = db();
     $readCount = static function () use ($pdo, $table, $id): int {
         $stmt = $pdo->prepare("SELECT view_count FROM {$table} WHERE id = ?");

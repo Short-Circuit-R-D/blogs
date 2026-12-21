@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') upJson(['error' => 'POST only'], 405)
 $full = currentUserFull();
 if (!$full || empty($full['is_active'])) upJson(['error' => 'Please sign in again.'], 401);
 $upId = (int)$full['id'];
-$mayWriteTopics   = communityTopicsEnabled()   && userCan($upId, 'topics.create');
+$mayWriteTopics   = communityTopicsEnabled()   && (userCan($upId, 'topics.create') || userCan($upId, 'community.answer'));   // asking or answering
 $mayWriteArticles = communityArticlesEnabled() && userCan($upId, 'articles.create');
 if (!$mayWriteTopics && !$mayWriteArticles) upJson(['error' => 'Your account cannot upload images.'], 403);
 

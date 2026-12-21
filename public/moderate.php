@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth_user.php';
 require_once __DIR__ . '/../includes/community_content.php';
+require_once __DIR__ . '/../includes/community_qa.php';
 
 requireCommunityTopics();                     // 404 while the Community switch is off
 $me = requireUserCan('topics.moderate');
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $me['name'] . ' (' . $meRoleName . ')',
             $id,
         ]);
+        if ($decidedStatus === 'approved') cqTouchTopic($id);
         notifyTopicDecision($id, $decidedStatus, $reason ?: null);
     }
     redirect('moderate.php');

@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $admin['username'] . ' (High Board)',
             $id,
         ]);
+        if ($decidedStatus === 'approved') { require_once __DIR__ . '/../includes/community_qa.php'; cqTouchTopic($id); }
         notifyTopicDecision($id, $decidedStatus, $reason ?: null);
     }
     redirect('topics.php');

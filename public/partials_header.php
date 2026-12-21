@@ -6,6 +6,7 @@
 /** @var string|null $pageOgType */
 /** @var string|null $pageRobots */
 /** @var array|null $pageJsonLd */
+/** @var string[]|null $pageStyles extra stylesheets, relative to public/ */
 require_once __DIR__ . '/../includes/auth_user.php';
 require_once __DIR__ . '/../includes/seo.php';
 $navUser = currentUser();
@@ -79,6 +80,9 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
 <?= seoMarketingHeadHtml() ?>
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="stylesheet" href="assets/css/site-fixes.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/site-fixes.css') ?>">
+<?php foreach ((array)($pageStyles ?? []) as $__css): ?>
+<link rel="stylesheet" href="<?= e($__css) ?>?v=<?= (int)@filemtime(__DIR__ . '/' . $__css) ?>">
+<?php endforeach; ?>
 </head>
 <body>
 <header class="header">

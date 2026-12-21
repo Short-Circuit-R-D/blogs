@@ -24,6 +24,8 @@ function settingDefaults(): array
         'categories.suggestions_enabled'  => [true, 'bool'],
         'community.topics_enabled'        => [true, 'bool'],
         'community.articles_enabled'      => [true, 'bool'],
+        'community.notify_replies'        => [true, 'bool'],
+        'community.posts_per_5min'        => [8, 'int'],
         'review.self_review_allowed'      => [false, 'bool'],
         'review.edits_need_review'        => [true, 'bool'],
         'api.jwt_ttl_minutes'             => [15, 'int'],
