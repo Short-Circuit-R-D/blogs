@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/oidc.php';
 $who = currentAdmin()['username'] ?? 'guest';
-$wasOidc = !empty($_SESSION['admin_oidc']);
-$hint = isset($_SESSION['admin_oidc_id_token']) ? (string)$_SESSION['admin_oidc_id_token'] : null;
+$wasOidc = !empty($_SESSION['admin_oidc']) || !empty($_SESSION['oidc_login']);
+$hint = $_SESSION['oidc_id_token'] ?? ($_SESSION['admin_oidc_id_token'] ?? null);
 adminAuditLog('logout', $who, 'Admin signed out');
 $_SESSION = [];
 session_destroy();
@@ -16,4 +16,4 @@ if ($wasOidc && oidcEnabled()) {
         exit;
     }
 }
-redirect('login.php');
+header('Location: ' . appRootBase() . '/');

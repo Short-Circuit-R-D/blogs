@@ -6,6 +6,11 @@ require_once __DIR__ . '/../includes/oidc_admin.php';
 if (currentAdmin()) {
     redirect('dashboard.php');
 }
+// Sign-in happens on the public site. The username/password form stays for emergencies: admin/login.php?local=1
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !isset($_GET['local']) && empty($_SESSION['oidc_admin_error']) && empty($_SESSION['flash_login_ok'])) {
+    header('Location: ' . appRootBase() . '/login');
+    exit;
+}
 
 $error = null;
 $okMsg = $_SESSION['flash_login_ok'] ?? null;
@@ -41,6 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($user && password_verify($password, $user['password_hash'])) {
         session_regenerate_id(true);
         $linked = adminLinkedUser($user);
+        unset($_SESSION['user'], $_SESSION['oidc_login']);
+        $_SESSION['admin_local'] = true;
         $_SESSION['admin'] = [
             'user_id'  => $linked ? (int)$linked['id'] : null,
             'id'       => $user['id'],

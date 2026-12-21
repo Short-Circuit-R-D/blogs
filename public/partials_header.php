@@ -15,7 +15,7 @@ $navCurrent = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $navTopicsOn = communityTopicsEnabled();
 $navCanModerate = $navTopicsOn && $navUserFull && userCan((int)$navUserFull['id'], 'topics.moderate');
 $navCanWrite = communityArticlesEnabled() && $navUserFull && userCan((int)$navUserFull['id'], 'articles.create');
-$navIsAdmin = !empty($_SESSION['admin']) || ($navUserFull && userCan((int)$navUserFull['id'], 'admin.access'));
+$navIsAdmin = !empty($_SESSION['admin']);
 $navDashboardUrl = appRootBase() . '/admin/dashboard.php';
 $navInitial = '';
 if ($navUser) {

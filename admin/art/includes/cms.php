@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../../includes/functions.php';
 require_once __DIR__ . '/../../../includes/permissions.php';
 require_once __DIR__ . '/../../../includes/settings.php';
 
-if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/../../../includes/session.php';
 
 function sc_require_admin(): void
 {

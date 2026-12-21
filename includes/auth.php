@@ -5,9 +5,7 @@ require_once __DIR__ . '/permissions.php';
 require_once __DIR__ . '/settings.php';
 require_once __DIR__ . '/rbac_admin.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/session.php';
 
 function currentAdmin(): ?array
 {
@@ -18,7 +16,12 @@ function requireLogin(): void
 {
     if (!currentAdmin()) {
         adminAuditLog('admin_denied', 'guest', 'Opened an admin URL without a session');
-        redirect('login.php');
+        if (!empty($_SESSION['user'])) {   // signed in, but not staff: don't bounce between login pages
+            http_response_code(403);
+            die('Your account does not have dashboard access.');
+        }
+        header('Location: ' . appRootBase() . '/login');
+        exit;
     }
     // The CMS login acts as its linked `users` row; link it once for sessions started before the permission engine.
     if (empty($_SESSION['admin']['user_id'])) {
