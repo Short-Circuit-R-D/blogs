@@ -29,6 +29,8 @@ function settingDefaults(): array
         'review.self_review_allowed'      => [false, 'bool'],
         'review.edits_need_review'        => [true, 'bool'],
         'api.jwt_ttl_minutes'             => [15, 'int'],
+        'api.embed_enabled'               => [false, 'bool'],
+        'api.feed_enabled'                => [false, 'bool'],
     ];
 }
 

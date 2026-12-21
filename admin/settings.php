@@ -53,6 +53,7 @@ $activeNav = 'settings';
 include __DIR__ . '/partials_header.php';
 ?>
 <p class="page-sub">Site-wide rules and feature switches. Changes take effect immediately.<?= $canEdit ? '' : ' You have read-only access.' ?></p>
+<p><a href="embed.php"><strong>Embed &amp; Feed: links and allowed domains →</strong></a></p>
 <?php if ($notice): ?><div class="alert-ok"><?= e($notice) ?></div><?php endif; ?>
 <?php foreach ($errors as $err): ?><div class="alert"><?= e($err) ?></div><?php endforeach; ?>
 
