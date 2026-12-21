@@ -110,5 +110,6 @@ sc_json([
     // Stored path is relative to the public uploads root, which is exactly
     // what mediaSrc() expects (-> /uploads/articles/<name>).
     'url' => SC_UPLOADS_WEB_PREFIX . $name,
+    'src' => '../../uploads/' . SC_UPLOADS_WEB_PREFIX . $name,
     'name' => $name,
 ]);

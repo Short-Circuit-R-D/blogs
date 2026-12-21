@@ -37,6 +37,12 @@ $dup = db()->prepare('SELECT id FROM articles WHERE slug = ? AND id <> ?');
 $dup->execute([$slug, $id]);
 if ($dup->fetch()) sc_json(['error' => 'Another article already uses that slug.'], 422);
 
+if (isset($body['category_ids']) && is_array($body['category_ids']) && can('articles.categorize')) {
+    require_once __DIR__ . '/../../../includes/taxonomy.php';
+    $r = articleSetCategories((int)currentUserId(), $id, $body['category_ids']);
+    if (!$r['ok']) sc_json(['error' => $r['error']], 422);
+}
+
 $published = (int)$article['is_published'];
 if (can('articles.publish')) $published = !empty($body['is_published']) ? 1 : 0;   // without articles.publish the state never changes here
 

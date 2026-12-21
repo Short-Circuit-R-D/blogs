@@ -173,7 +173,20 @@ function sc_article_meta(array $a): array
     $full = db()->prepare('SELECT id, uuid, slug, title, tag, excerpt, markdown_path, is_published FROM articles WHERE id = ?');
     $full->execute([(int)$a['id']]);
     $r = $full->fetch() ?: $a;
+    require_once __DIR__ . '/../../../includes/taxonomy.php';
+    $cats = [];
+    if (can('articles.categorize')) {
+        $current = array_map(fn($c) => (int)$c['id'], taxArticleCategories((int)$r['id']));
+        foreach (categoriesList(false) as $c) {
+            $cid = (int)$c['id'];
+            if (!(int)$c['is_active'] && !in_array($cid, $current, true)) continue;
+            $cats[] = ['id' => $cid, 'name' => (string)$c['name'], 'checked' => in_array($cid, $current, true),
+                       'allowed' => categoryAllowedForUser((int)currentUserId(), $cid)];
+        }
+    }
     return [
+        'categories'     => $cats,
+        'max_categories' => settingInt('categories.max_per_article', 1),
         'article_id'   => (int)$r['id'],
         'uuid'         => (string)($r['uuid'] ?? ''),
         'slug'         => (string)$r['slug'],

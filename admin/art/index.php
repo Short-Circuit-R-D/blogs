@@ -32,6 +32,7 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Article Creator — Short Circuit Company</title>
 <meta name="csrf-token" content="<?= htmlspecialchars(sc_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+<link rel="stylesheet" href="../../public/assets/css/sc-md-editor.css?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/css/sc-md-editor.css') ?>">
 <link rel="stylesheet" href="assets/css/style.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/style.css') ?>">
 </head>
 <body>
@@ -46,6 +47,9 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
   </div>
 
   <div class="sc-topbar-actions">
+    <span class="sc-view-switch" role="group" aria-label="Editor view">
+      <button type="button" data-view="blocks">Blocks</button><button type="button" data-view="writer">Writer</button>
+    </span>
     <button type="button" id="sc-btn-new" class="sc-btn sc-btn-ghost">New</button>
     <button type="button" id="sc-btn-refresh" class="sc-btn sc-btn-ghost">Refresh</button>
     <button type="button" id="sc-btn-direction" class="sc-btn sc-btn-ghost" title="Toggle article text direction">LTR (English)</button>
@@ -84,6 +88,7 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
     <div class="sc-canvas-wrap">
       <div class="sc-canvas" id="sc-canvas"></div>
     </div>
+    <div id="sc-writer"></div>
   </main>
 
   <!-- Right panel: saved articles -->
@@ -99,6 +104,7 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
 <div class="sc-toast" id="sc-toast"></div>
 
 <script src="assets/js/jszip.min.js" defer></script>
+<script src="../../public/assets/js/sc-md-editor.js?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/js/sc-md-editor.js') ?>" defer></script>
 <script src="assets/js/editor.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/editor.js') ?>" defer></script>
 <script>window.SC_UPLOADS_BASE = '../../uploads/articles/'; window.SC_ARTICLE_ID = <?= $editorArticle ? (int)$editorArticle['id'] : 'null' ?>; window.SC_ARTICLE_FILE = <?= json_encode($editorArticle ? ($editorArticle['markdown_path'] ? basename($editorArticle['markdown_path']) : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '.md')) : null) ?>;</script>
 </body>

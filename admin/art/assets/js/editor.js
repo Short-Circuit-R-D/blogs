@@ -116,8 +116,54 @@ function scCsrfHeaders(extra) {
   /* ---------------------------------------------------------
      Rendering
      --------------------------------------------------------- */
+  /* Writer view: the site's Markdown writer/previewer as an alternative to the block canvas. */
+  let view = 'blocks';
+  try { view = localStorage.getItem('sc-art-view') === 'writer' ? 'writer' : 'blocks'; } catch (_) {}
+  let writer = null; // { ta, initial, key }
+
+  function mountWriter() {
+    const host = document.getElementById('sc-writer');
+    host.innerHTML = '';
+    const root = document.createElement('div');
+    root.className = 'scmd';
+    const key = 'admin-art-' + (window.SC_ARTICLE_ID || 'new');
+    Object.assign(root.dataset, { uploadUrl: 'api/upload.php', uploadsBase: window.SC_UPLOADS_BASE.replace(/articles\/$/, ''),
+      csrf: document.querySelector('meta[name="csrf-token"]').content, draftKey: key });
+    const ta = document.createElement('textarea');
+    ta.value = state.blocks.length ? blocksToMarkdown(state.blocks) : '';
+    if (state.direction === 'rtl' && ta.value && !/^<!--\s*dir:/i.test(ta.value)) ta.value = '<!-- dir: rtl -->\n' + ta.value;
+    root.appendChild(ta);
+    host.appendChild(root);
+    window.SCMD.init(root);
+    writer = { ta, initial: ta.value, key: 'scmd:' + key };
+    ta.addEventListener('input', markDirty);
+  }
+
+  /** Bring text typed in the writer back into the blocks. */
+  function syncWriter() {
+    if (view !== 'writer' || !writer || writer.ta.value === writer.initial) return;
+    state.blocks = markdownToBlocks(writer.ta.value);
+    writer.initial = writer.ta.value;
+    markDirty();
+  }
+
+  function applyView() {
+    document.body.classList.toggle('sc-view-writer', view === 'writer');
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+  }
+
+  function setView(next) {
+    if (next === view) return;
+    syncWriter();
+    view = next;
+    try { localStorage.setItem('sc-art-view', view); } catch (_) {}
+    applyView();
+    render();
+  }
+
   function render() {
     closeInsertLinkPopover();
+    if (view === 'writer') { mountWriter(); return; }
     $canvas.innerHTML = '';
     $canvas.dir = state.direction === 'rtl' ? 'rtl' : 'ltr';
     $canvas.classList.toggle('rtl', state.direction === 'rtl');
@@ -1058,7 +1104,8 @@ function scCsrfHeaders(extra) {
   function setupCanvasDnD() {
     $canvas.addEventListener('dragover', (e) => {
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
+      // Must match the source's effectAllowed, otherwise the browser cancels the drop.
+      e.dataTransfer.dropEffect = e.dataTransfer.types.includes('application/sc-block-id') ? 'move' : 'copy';
       $canvas.classList.add('sc-drop-armed');
       updateDropIndicator(e.clientY);
     });
@@ -1118,20 +1165,10 @@ function scCsrfHeaders(extra) {
     const blockEls = Array.from($canvas.querySelectorAll('.sc-block'));
     if (blockEls.length === 0) return;
 
-    let closest = null;
-    let closestPos = 'after';
-    let closestDist = Infinity;
-
-    blockEls.forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      const mid = rect.top + rect.height / 2;
-      const dist = Math.abs(clientY - mid);
-      if (dist < closestDist) {
-        closestDist = dist;
-        closest = el;
-        closestPos = clientY < mid ? 'before' : 'after';
-      }
-    });
+    // Insert before the first block whose middle is below the pointer (works for tall blocks too).
+    const next = blockEls.find((el) => { const r = el.getBoundingClientRect(); return clientY < r.top + r.height / 2; });
+    const closest = next || blockEls[blockEls.length - 1];
+    const closestPos = next ? 'before' : 'after';
 
     if (closest) {
       closest.classList.add(closestPos === 'before' ? 'sc-drop-target-before' : 'sc-drop-target-after');
@@ -1394,6 +1431,7 @@ function scCsrfHeaders(extra) {
      from the "PDF Settings" panel below. No browser print dialog.
      --------------------------------------------------------- */
   async function exportArticlePdf() {
+    syncWriter();
     if (!state.blocks.length) {
       toast('Add some content before exporting', true);
       return;
@@ -1624,7 +1662,7 @@ function scCsrfHeaders(extra) {
       $filenameInput.focus();
       return;
     }
-    const content = blocksToMarkdown(state.blocks);
+    const content = view === 'writer' && writer ? writer.ta.value : blocksToMarkdown(state.blocks);
     try {
       const res = await fetch('api/save.php', {
         method: 'POST',
@@ -1640,6 +1678,7 @@ function scCsrfHeaders(extra) {
       if (!res.ok || data.error) throw new Error(data.error || 'Save failed');
       state.currentFile = data.filename;
       state.dirty = false;
+      if (writer) { try { localStorage.removeItem(writer.key); } catch (_) {} window.onbeforeunload = null; }
       $filenameInput.value = data.filename.replace(/\.md$/i, '');
       if (data.article) bindArticle(data.article);
       refreshFileList();
@@ -1713,6 +1752,7 @@ function scCsrfHeaders(extra) {
         <label>Slug <small>(the URL part; leave blank to build it from the title)</small><input type="text" id="sc-d-slug" maxlength="80"></label>
         <label>Tag / topic<input type="text" id="sc-d-tag" maxlength="40"></label>
         <label>Excerpt <small>(short summary, max 300 characters)</small><textarea id="sc-d-excerpt" rows="3" maxlength="300"></textarea></label>
+        <div id="sc-d-cats" class="sc-d-cats" hidden><span>Categories</span></div>
         <label class="sc-details-check"><input type="checkbox" id="sc-d-pub"> Published (visible on the public site)</label>
         <div class="sc-details-err" id="sc-d-err" hidden></div>
       </div>
@@ -1730,6 +1770,16 @@ function scCsrfHeaders(extra) {
     $('#sc-d-excerpt').value = a.excerpt || '';
     $('#sc-d-pub').checked = !!a.is_published;
     $('#sc-d-pub').disabled = !a.can_publish;
+    const $cats = $('#sc-d-cats');
+    (a.categories || []).forEach((c) => {
+      const l = document.createElement('label');
+      const i = document.createElement('input');
+      i.type = a.max_categories > 1 ? 'checkbox' : 'radio';
+      i.name = 'sc-d-cat'; i.value = c.id; i.checked = c.checked; i.disabled = !c.allowed && !c.checked;
+      l.append(i, ' ' + c.name);
+      $cats.appendChild(l);
+      $cats.hidden = false;
+    });
 
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeDetailsModal(); });
     $('#sc-d-cancel').addEventListener('click', closeDetailsModal);
@@ -1747,6 +1797,7 @@ function scCsrfHeaders(extra) {
             tag: $('#sc-d-tag').value,
             excerpt: $('#sc-d-excerpt').value,
             is_published: $('#sc-d-pub').checked ? 1 : 0,
+            category_ids: $cats.hidden ? null : Array.from($cats.querySelectorAll('input:checked'), (i) => Number(i.value)),
           }),
         });
         const data = await res.json();
@@ -1941,6 +1992,7 @@ function scCsrfHeaders(extra) {
     });
 
     if ($btnDirection) $btnDirection.addEventListener('click', () => {
+      syncWriter();
       state.direction = state.direction === 'rtl' ? 'ltr' : 'rtl';
       markDirty();
       render();
@@ -1971,6 +2023,8 @@ function scCsrfHeaders(extra) {
       if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
     });
 
+    document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+    applyView();
     render();
     refreshFileList();
   }

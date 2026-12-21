@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/taxonomy.php';
 require_once __DIR__ . '/../includes/article_links.php';
+require_once __DIR__ . '/../includes/article_markdown.php';
 requireLogin();
 // Phase 2 permissions: new = articles.create; existing = update_any, or update_own on your own article.
 $__aid = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
@@ -31,6 +32,14 @@ if ($id) {
     $stmt->execute([$id]);
     $ranges = $stmt->fetchAll();
 }
+
+// When the body lives in the Markdown file, the public page ignores the old body fields, so they are not edited here.
+$isMd = $id && trim(articleMarkdownContent($article)) !== '';
+$customIntro = $isMd && trim((string)$article['intro']) !== '' && trim((string)$article['intro']) !== trim((string)$article['excerpt']);
+$canCat = can('articles.categorize');
+$catList = $canCat ? categoriesList(false) : [];
+$curCats = ($canCat && $id) ? array_map(fn($c) => (int)$c['id'], taxArticleCategories($id)) : [];
+$maxCats = settingInt('categories.max_per_article', 1);
 
 $errors = [];
 $notifiedCount = null;
@@ -63,15 +72,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     $article['icon']              = trim($_POST['icon'] ?? 'standard');
     $article['image_url']         = trim($_POST['image_url'] ?? '') ?: null;
     $article['excerpt']           = trim($_POST['excerpt'] ?? '');
-    $article['intro']             = trim($_POST['intro'] ?? '');
-    $article['why_text']          = trim($_POST['why_text'] ?? '');
-    $article['physical_text']     = trim($_POST['physical_text'] ?? '');
-    $article['physio_text']       = trim($_POST['physio_text'] ?? '');
-    $article['psycho_text']       = trim($_POST['psycho_text'] ?? '');
-    $article['formula_text']      = trim($_POST['formula_text'] ?? '');
-    $article['formula_note']      = trim($_POST['formula_note'] ?? '');
-    $article['simulator_url']     = trim($_POST['simulator_url'] ?? '');
-    $article['simulator_label']   = trim($_POST['simulator_label'] ?? '');
+    $article['intro'] = ($isMd && !$customIntro) ? $article['excerpt'] : trim($_POST['intro'] ?? '');
+    if (!$isMd) $article['why_text'] = trim($_POST['why_text'] ?? '');
+    if (!$isMd) $article['physical_text'] = trim($_POST['physical_text'] ?? '');
+    if (!$isMd) $article['physio_text'] = trim($_POST['physio_text'] ?? '');
+    if (!$isMd) $article['psycho_text'] = trim($_POST['psycho_text'] ?? '');
+    if (!$isMd) $article['formula_text'] = trim($_POST['formula_text'] ?? '');
+    if (!$isMd) $article['formula_note'] = trim($_POST['formula_note'] ?? '');
+    if (!$isMd) $article['simulator_url'] = trim($_POST['simulator_url'] ?? '');
+    if (!$isMd) $article['simulator_label'] = trim($_POST['simulator_label'] ?? '');
     $article['is_published']      = $id ? (int)$article['is_published'] : 0; // toggled directly from the Articles table
     $article['sort_order']        = (int)($_POST['sort_order'] ?? 0);
     $slugInput                    = trim($_POST['slug'] ?? '');
@@ -79,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 
     if ($article['title'] === '')   $errors[] = 'Title is required.';
     if ($article['excerpt'] === '') $errors[] = 'Excerpt is required.';
-    if ($article['intro'] === '')   $errors[] = 'Intro is required.';
+    if ($article['intro'] === '' && !$isMd) $errors[] = 'Intro is required.';
     if ($article['slug'] === '')    $errors[] = 'Slug could not be generated — add a title or a manual slug.';
     if ($article['slug'] !== '' && isUuidV4($article['slug'])) $errors[] = 'The slug cannot look like a UUID (it would clash with /a/{uuid} links). Use a readable slug.';
 
@@ -141,7 +150,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
                 $pdo->prepare('UPDATE articles SET author_user_id = ? WHERE id = ? AND author_user_id IS NULL')->execute([currentUserId(), $id]);
             }
 
-            $pdo->prepare('DELETE FROM article_ranges WHERE article_id = ?')->execute([$id]);
+            if ($isMd) $newRanges = [];
+            else $pdo->prepare('DELETE FROM article_ranges WHERE article_id = ?')->execute([$id]);
             $insertRange = $pdo->prepare('INSERT INTO article_ranges (article_id, stage_label, environment_label, range_text, notes, sort_order) VALUES (?,?,?,?,?,?)');
             foreach ($newRanges as $i => $r) {
                 $insertRange->execute([$id, $r['stage'], $r['env'], $r['range'], $r['notes'], $i]);
@@ -155,6 +165,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 
             $pdo->commit();
             taxApplyPrimaryTag((int)$id, (string)$article['tag']);   // keep the tags table in step with this single box
+            if ($canCat && isset($_POST['cats_submitted'])) {
+                $r = articleSetCategories((int)currentUserId(), (int)$id, (array)($_POST['cats'] ?? []));
+                if (!$r['ok']) redirect('article_edit.php?id=' . (int)$id . '&caterr=' . rawurlencode($r['error']));
+            }
             redirect('articles.php');
         } catch (Throwable $ex) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -183,6 +197,7 @@ include __DIR__ . '/partials_header.php';
 ?>
 
 <?php foreach ($errors as $err): ?><div class="alert"><?= e($err) ?></div><?php endforeach; ?>
+<?php if (!empty($_GET['caterr']) && is_string($_GET['caterr'])): ?><div class="alert">Article saved, but not the categories: <?= e($_GET['caterr']) ?></div><?php endif; ?>
 <?php if (isset($_GET['saved'])): ?><div class="alert-ok">Saved.</div><?php endif; ?>
 <?php if ($notifiedCount !== null): ?><div class="alert-ok">Sent to <?= (int)$notifiedCount ?> subscriber<?= $notifiedCount === 1 ? '' : 's' ?>.</div><?php endif; ?>
 <?php if ($id): ?>
@@ -287,13 +302,33 @@ include __DIR__ . '/partials_header.php';
     </label>
   </div>
 
+  <?php if ($canCat && $catList): ?>
+  <div>
+    <strong>Categories</strong> <span class="hint">(the pills on the article card<?= $maxCats > 1 ? ', up to ' . $maxCats : '' ?>)</span>
+    <input type="hidden" name="cats_submitted" value="1">
+    <div class="tax-cat-list">
+      <?php foreach ($catList as $c): $cid = (int)$c['id']; $on = in_array($cid, $curCats, true);
+          if (!(int)$c['is_active'] && !$on) continue; ?>
+      <label class="sub-cat-pill">
+        <input type="<?= $maxCats > 1 || count($curCats) > 1 ? 'checkbox' : 'radio' ?>" name="cats[]" value="<?= $cid ?>" <?= $on ? 'checked' : '' ?> <?= !$on && !categoryAllowedForUser((int)currentUserId(), $cid) ? 'disabled' : '' ?>>
+        <?= e($c['name']) ?>
+      </label>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <label>Excerpt <span class="hint">(shown on the article card, keep it short)</span>
     <textarea name="excerpt" rows="2" required><?= e($article['excerpt']) ?></textarea>
   </label>
 
+  <?php if (!$isMd || $customIntro): ?>
   <label>Intro <span class="hint">(main definition paragraph)</span>
     <textarea name="intro" rows="4" required><?= e($article['intro']) ?></textarea>
   </label>
+  <?php endif; ?>
+
+  <?php if (!$isMd): ?>
 
   <label>Why it matters
     <textarea name="why_text" rows="3"><?= e($article['why_text']) ?></textarea>
@@ -332,6 +367,8 @@ include __DIR__ . '/partials_header.php';
     </label>
   </div>
 
+  <?php endif; ?>
+
   <div class="status-readonly-box">
     <div>
       <strong><?= adminIcon(!empty($article['is_published']) ? 'eye' : 'eye-off', 15) ?> Publish status:
@@ -342,6 +379,7 @@ include __DIR__ . '/partials_header.php';
     <a href="articles" class="btn-secondary">Manage status</a>
   </div>
 
+  <?php if (!$isMd): ?>
   <h3>Recommended range table</h3>
   <p class="hint">One row per Stage / Environment combination, e.g. "Secondary" / "Laboratory" / "5000–6500K" / "Optimal for alertness".</p>
 
@@ -368,6 +406,7 @@ include __DIR__ . '/partials_header.php';
     </tbody>
   </table>
   <button type="button" id="addRangeRow" class="btn-secondary">+ Add row</button>
+  <?php endif; ?>
 
   <div class="form-actions">
     <button type="submit" class="btn-primary">Save Article</button>
@@ -385,13 +424,13 @@ include __DIR__ . '/partials_header.php';
     const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1500);
   });
 })();
-document.getElementById('addRangeRow').addEventListener('click', () => {
+document.getElementById('addRangeRow')?.addEventListener('click', () => {
   const tbody = document.querySelector('#rangeTable tbody');
   const row = tbody.rows[0].cloneNode(true);
   row.querySelectorAll('input').forEach(i => i.value = '');
   tbody.appendChild(row);
 });
-document.getElementById('rangeTable').addEventListener('click', (e) => {
+document.getElementById('rangeTable')?.addEventListener('click', (e) => {
   if (e.target.classList.contains('remove-row')) {
     const tbody = document.querySelector('#rangeTable tbody');
     if (tbody.rows.length > 1) e.target.closest('tr').remove();

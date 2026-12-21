@@ -837,3 +837,19 @@ table.sc-table th{
 .sc-details-form input:focus, .sc-details-form textarea:focus{ outline: none; border-color: var(--sc-red); }
 .sc-details-form .sc-details-check{ flex-direction: row; align-items: center; gap: 8px; }
 .sc-details-err{ background: #fff0f0; border-left: 3px solid #ff4d4d; padding: 8px 10px; font-size: calc(var(--sc-x) * 0.82); }
+
+/* Editor view switch + Writer view */
+.sc-view-switch{display:inline-flex;border:1px solid #444;border-radius:6px;overflow:hidden}
+.sc-view-switch button{background:transparent;color:#ccc;border:0;padding:7px 12px;font:500 12px 'Poppins',sans-serif;cursor:pointer}
+.sc-view-switch button.on{background:#eb1b26;color:#fff}
+#sc-writer{display:none;padding:24px}
+.sc-view-writer #sc-writer{display:block}
+.sc-view-writer .sc-canvas-wrap,.sc-view-writer .sc-panel-left,.sc-view-writer #sc-btn-direction{display:none}
+.sc-view-writer .sc-app{grid-template-columns:1fr 300px}
+#sc-writer .scmd-preview h1,#sc-writer .scmd-preview h2,#sc-writer .scmd-preview h3{font-family:'Anton',sans-serif;font-weight:400;text-transform:uppercase}
+#sc-writer .scmd-preview table{border-collapse:collapse;width:100%}
+#sc-writer .scmd-preview td,#sc-writer .scmd-preview th{border:1px solid #ccc;padding:6px 8px}
+.sc-d-cats{display:flex;flex-wrap:wrap;gap:8px 14px}
+.sc-d-cats>span{width:100%}
+.sc-d-cats label{display:inline-flex;gap:6px;align-items:center;width:auto}
+@media (max-width:900px){.sc-view-writer .sc-app{grid-template-columns:1fr}}

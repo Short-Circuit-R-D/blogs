@@ -15,6 +15,8 @@ $navCurrent = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $navTopicsOn = communityTopicsEnabled();
 $navCanModerate = $navTopicsOn && $navUserFull && userCan((int)$navUserFull['id'], 'topics.moderate');
 $navCanWrite = communityArticlesEnabled() && $navUserFull && userCan((int)$navUserFull['id'], 'articles.create');
+$navIsAdmin = !empty($_SESSION['admin']) || ($navUserFull && userCan((int)$navUserFull['id'], 'admin.access'));
+$navDashboardUrl = appRootBase() . '/admin/dashboard.php';
 $navInitial = '';
 if ($navUser) {
     $__ns = trim((string)($navUser['name'] ?? ''));
@@ -115,6 +117,9 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
           <a href="moderate"<?= $navCurrent === 'moderate.php' ? ' class="active" aria-current="page"' : '' ?>>Moderate</a>
         <?php endif; ?>
         <div class="mobile-nav-foot">
+          <?php if ($navIsAdmin): ?>
+            <a href="<?= e($navDashboardUrl) ?>" class="mobile-nav-btn mobile-nav-btn-red">View Dashboard</a>
+          <?php endif; ?>
           <?php if ($navUser): ?>
             <a href="account" class="mobile-nav-btn"><?= e($navUser['name']) ?></a>
             <a href="logout" class="mobile-nav-btn mobile-nav-btn-ghost">Log out</a>
@@ -132,6 +137,9 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
         <span class="theme-label-dark">Dark</span>
         <span class="theme-label-light">Light</span>
       </button>
+      <?php if ($navIsAdmin): ?>
+        <a class="nav-cta" href="<?= e($navDashboardUrl) ?>">View Dashboard</a>
+      <?php endif; ?>
       <?php if ($navUser): ?>
         <a class="nav-account nav-account-user<?= $navCurrent === 'account.php' ? ' active' : '' ?>" href="account" title="<?= e($navUser['name']) ?> — My Account"<?= $navCurrent === 'account.php' ? ' aria-current="page"' : '' ?>>
           <span class="nav-avatar" aria-hidden="true"><?= e($navInitial) ?></span>
