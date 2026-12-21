@@ -22,6 +22,10 @@ $articles = array_filter($allArticles, function (array $row) use ($status): bool
     return true;
 });
 
+$canOrder   = can('articles.update_any');
+// Position in the whole list (1 = first on the public site), whatever filter is open.
+$positions  = [];
+foreach ($allArticles as $i => $row) $positions[(int)$row['id']] = $i + 1;
 $canPublish = can('articles.publish');
 $canCreate  = can('articles.create');
 $canDelete  = can('articles.delete_any');
@@ -57,7 +61,7 @@ include __DIR__ . '/partials_header.php';
 </div>
 
 <div class="table-card">
-  <table class="admin-table">
+  <table class="admin-table" data-state-save>
     <thead>
       <tr>
         <th>Order</th>
@@ -78,8 +82,19 @@ include __DIR__ . '/partials_header.php';
           $publicUrl = !empty($a['slug']) ? '../article/' . rawurlencode((string)$a['slug']) : '../';
       ?>
       <tr>
-        <td data-order="<?= (int)$a['sort_order'] ?>">
-          <span class="order-chip"><?= (int)$a['sort_order'] ?></span>
+        <td data-order="<?= $positions[$id] ?>">
+          <?php if ($canOrder): $pos = $positions[$id]; ?>
+            <form method="post" action="article_order.php" style="display:flex;gap:4px;align-items:center;">
+              <input type="hidden" name="id" value="<?= $id ?>">
+              <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+              <input type="hidden" name="status" value="<?= e($status) ?>">
+              <button type="submit" name="move" value="up" class="action-btn action-btn-icon" title="Move up" aria-label="Move up"<?= $pos === 1 ? ' disabled' : '' ?>>&#9650;</button>
+              <input type="number" name="position" value="<?= $pos ?>" min="1" max="<?= $totalCount ?>" style="width:64px;" title="Type a position and press Enter" aria-label="Position of <?= e($a['title']) ?>" onchange="this.form.requestSubmit()">
+              <button type="submit" name="move" value="down" class="action-btn action-btn-icon" title="Move down" aria-label="Move down"<?= $pos === $totalCount ? ' disabled' : '' ?>>&#9660;</button>
+            </form>
+          <?php else: ?>
+            <span class="order-chip"><?= $positions[$id] ?></span>
+          <?php endif; ?>
         </td>
         <td data-search="<?= e($a['title'] . ' ' . $a['slug'] . ' ' . $u) ?>">
           <div class="article-cell">

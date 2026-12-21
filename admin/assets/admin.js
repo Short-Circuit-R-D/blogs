@@ -147,6 +147,7 @@ function initAdminTables() {
           pageLength: 10,
           lengthMenu: [10, 25, 50, 100],
           order: [],
+          stateSave: table.hasAttribute('data-state-save'),
           autoWidth: false,
           columnDefs: [{ orderable: false, targets: lastCol }],
           layout: {

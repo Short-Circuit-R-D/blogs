@@ -34,7 +34,7 @@ if ($id) {
 }
 
 // When the body lives in the Markdown file, the public page ignores the old body fields, so they are not edited here.
-$isMd = $id && trim(articleMarkdownContent($article)) !== '';
+$isMd = !$id || trim(articleMarkdownContent($article)) !== ''; // a new article gets its body from Article Creator
 $customIntro = $isMd && trim((string)$article['intro']) !== '' && trim((string)$article['intro']) !== trim((string)$article['excerpt']);
 $canCat = can('articles.categorize');
 $catList = $canCat ? categoriesList(false) : [];
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     $article['icon']              = trim($_POST['icon'] ?? 'standard');
     $article['image_url']         = trim($_POST['image_url'] ?? '') ?: null;
     $article['excerpt']           = trim($_POST['excerpt'] ?? '');
-    $article['intro'] = ($isMd && !$customIntro) ? $article['excerpt'] : trim($_POST['intro'] ?? '');
+    $article['intro'] = $isMd ? $article['excerpt'] : trim($_POST['intro'] ?? '');
     if (!$isMd) $article['why_text'] = trim($_POST['why_text'] ?? '');
     if (!$isMd) $article['physical_text'] = trim($_POST['physical_text'] ?? '');
     if (!$isMd) $article['physio_text'] = trim($_POST['physio_text'] ?? '');
@@ -81,8 +81,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     if (!$isMd) $article['formula_note'] = trim($_POST['formula_note'] ?? '');
     if (!$isMd) $article['simulator_url'] = trim($_POST['simulator_url'] ?? '');
     if (!$isMd) $article['simulator_label'] = trim($_POST['simulator_label'] ?? '');
-    $article['is_published']      = $id ? (int)$article['is_published'] : 0; // toggled directly from the Articles table
-    $article['sort_order']        = (int)($_POST['sort_order'] ?? 0);
+    // Same rule as the Details panel in Article Creator: publishing needs articles.publish.
+    $article['is_published']      = $id ? (int)$article['is_published'] : 0;
+    if (can('articles.publish') && isset($_POST['pub_submitted'])) $article['is_published'] = empty($_POST['is_published']) ? 0 : 1;
+    // Order is set in the Articles table (a new article starts at the top).
     $slugInput                    = trim($_POST['slug'] ?? '');
     $article['slug']              = $slugInput !== '' ? slugify($slugInput) : slugify($article['title']);
 
@@ -242,6 +244,70 @@ include __DIR__ . '/partials_header.php';
   <input type="hidden" name="id" value="<?= (int)$article['id'] ?>">
   <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
 
+  <div class="form-grid-2">
+    <label>Title
+      <input type="text" name="title" value="<?= e($article['title']) ?>" required>
+    </label>
+    <label>Slug <span class="hint">(leave blank to auto-generate)</span>
+      <input type="text" name="slug" value="<?= e($article['slug']) ?>" placeholder="e.g. cri">
+    </label>
+  </div>
+
+  <label>Tag / topic
+    <input type="text" name="tag" value="<?= e($article['tag']) ?>">
+  </label>
+
+  <label>Excerpt <span class="hint">(short summary shown on the article card)</span>
+    <textarea name="excerpt" rows="3" required><?= e($article['excerpt']) ?></textarea>
+  </label>
+
+  <?php if ($canCat && $catList): ?>
+  <div>
+    <strong>Categories</strong> <span class="hint">(the pills on the article card<?= $maxCats > 1 ? ', up to ' . $maxCats : '' ?>)</span>
+    <input type="hidden" name="cats_submitted" value="1">
+    <div class="tax-cat-list">
+      <?php foreach ($catList as $c): $cid = (int)$c['id']; $on = in_array($cid, $curCats, true);
+          if (!(int)$c['is_active'] && !$on) continue; ?>
+      <label class="sub-cat-pill">
+        <input type="<?= $maxCats > 1 || count($curCats) > 1 ? 'checkbox' : 'radio' ?>" name="cats[]" value="<?= $cid ?>" <?= $on ? 'checked' : '' ?> <?= !$on && !categoryAllowedForUser((int)currentUserId(), $cid) ? 'disabled' : '' ?>>
+        <?= e($c['name']) ?>
+      </label>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <?php endif; ?>
+
+  <?php if (can('articles.publish')): ?>
+  <input type="hidden" name="pub_submitted" value="1">
+  <label class="checkbox-row"><input type="checkbox" name="is_published" value="1" <?= !empty($article['is_published']) ? 'checked' : '' ?>> Published (visible on the public site)</label>
+  <?php else: ?>
+  <p class="hint">Status: <?= !empty($article['is_published']) ? 'Published' : 'Hidden (draft)' ?>. Changing it needs the publish permission.</p>
+  <?php endif; ?>
+
+  <details style="margin:16px 0;">
+    <summary style="cursor:pointer;"><strong>More options</strong> <span class="hint">(cover image, related articles, fallback icon)</span></summary>
+  <div class="cover-editor">
+    <input type="hidden" name="image_url" value="<?= e($article['image_url'] ?? '') ?>">
+    <label>Cover image <span class="hint">(card + article header — JPG, PNG, WEBP, or SVG)</span>
+      <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml">
+    </label>
+    <?php if (!empty($article['image_url'])): ?>
+    <div class="cover-preview-wrap">
+      <img class="cover-preview" src="<?= e(mediaSrc($article['image_url'])) ?>" alt="">
+      <button type="submit" name="action" value="delete_image" class="btn-secondary" formnovalidate onclick="return confirm('Remove this cover image?');">Delete image</button>
+    </div>
+    <?php else: ?>
+    <p class="hint">No cover yet — the fallback icon below is used until you upload one.</p>
+    <?php endif; ?>
+  </div>
+
+    <label>Fallback icon <span class="hint">(only used while there is no cover image)</span>
+      <select name="icon">
+        <?php foreach ($icons as $ic): ?>
+          <option value="<?= e($ic) ?>" <?= $article['icon'] === $ic ? 'selected' : '' ?>><?= e($ic) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
   <?php if ($linksEnabled): ?>
   <div class="related-panel" id="relatedPanel" data-max="<?= ARTICLE_RELATED_MAX ?>">
     <div class="related-panel-head">
@@ -262,67 +328,9 @@ include __DIR__ . '/partials_header.php';
   <p class="hint">Related articles are not enabled yet: run <code>db/migration_018_article_links.sql</code>.</p>
   <?php endif; ?>
 
-  <div class="form-grid-2">
-    <label>Title
-      <input type="text" name="title" value="<?= e($article['title']) ?>" required>
-    </label>
-    <label>Slug <span class="hint">(leave blank to auto-generate)</span>
-      <input type="text" name="slug" value="<?= e($article['slug']) ?>" placeholder="e.g. cri">
-    </label>
-  </div>
+  </details>
 
-  <div class="cover-editor">
-    <input type="hidden" name="image_url" value="<?= e($article['image_url'] ?? '') ?>">
-    <label>Cover image <span class="hint">(card + article header — JPG, PNG, WEBP, or SVG)</span>
-      <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml">
-    </label>
-    <?php if (!empty($article['image_url'])): ?>
-    <div class="cover-preview-wrap">
-      <img class="cover-preview" src="<?= e(mediaSrc($article['image_url'])) ?>" alt="">
-      <button type="submit" name="action" value="delete_image" class="btn-secondary" formnovalidate onclick="return confirm('Remove this cover image?');">Delete image</button>
-    </div>
-    <?php else: ?>
-    <p class="hint">No cover yet — the fallback icon below is used until you upload one.</p>
-    <?php endif; ?>
-  </div>
-
-  <div class="form-grid-3">
-    <label>Tag
-      <input type="text" name="tag" value="<?= e($article['tag']) ?>" placeholder="Primary tag (add more on the Tag &amp; categorize screen)">
-    </label>
-    <label>Fallback icon <span class="hint">(only used while there is no cover image)</span>
-      <select name="icon">
-        <?php foreach ($icons as $ic): ?>
-          <option value="<?= e($ic) ?>" <?= $article['icon'] === $ic ? 'selected' : '' ?>><?= e($ic) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </label>
-    <label>Sort order
-      <input type="number" name="sort_order" value="<?= (int)$article['sort_order'] ?>">
-    </label>
-  </div>
-
-  <?php if ($canCat && $catList): ?>
-  <div>
-    <strong>Categories</strong> <span class="hint">(the pills on the article card<?= $maxCats > 1 ? ', up to ' . $maxCats : '' ?>)</span>
-    <input type="hidden" name="cats_submitted" value="1">
-    <div class="tax-cat-list">
-      <?php foreach ($catList as $c): $cid = (int)$c['id']; $on = in_array($cid, $curCats, true);
-          if (!(int)$c['is_active'] && !$on) continue; ?>
-      <label class="sub-cat-pill">
-        <input type="<?= $maxCats > 1 || count($curCats) > 1 ? 'checkbox' : 'radio' ?>" name="cats[]" value="<?= $cid ?>" <?= $on ? 'checked' : '' ?> <?= !$on && !categoryAllowedForUser((int)currentUserId(), $cid) ? 'disabled' : '' ?>>
-        <?= e($c['name']) ?>
-      </label>
-      <?php endforeach; ?>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <label>Excerpt <span class="hint">(shown on the article card, keep it short)</span>
-    <textarea name="excerpt" rows="2" required><?= e($article['excerpt']) ?></textarea>
-  </label>
-
-  <?php if (!$isMd || $customIntro): ?>
+  <?php if (!$isMd): ?>
   <label>Intro <span class="hint">(main definition paragraph)</span>
     <textarea name="intro" rows="4" required><?= e($article['intro']) ?></textarea>
   </label>
@@ -368,16 +376,6 @@ include __DIR__ . '/partials_header.php';
   </div>
 
   <?php endif; ?>
-
-  <div class="status-readonly-box">
-    <div>
-      <strong><?= adminIcon(!empty($article['is_published']) ? 'eye' : 'eye-off', 15) ?> Publish status:
-        <span class="<?= !empty($article['is_published']) ? 'badge-ok' : 'badge-off' ?>"><?= !empty($article['is_published']) ? 'Live (visible on public site)' : 'Hidden (draft)' ?></span>
-      </strong>
-      <p class="hint" style="margin:3px 0 0;">To publish or hide this article, use the toggle switch directly in the <a href="articles" style="text-decoration:underline;">Articles table</a>.</p>
-    </div>
-    <a href="articles" class="btn-secondary">Manage status</a>
-  </div>
 
   <?php if (!$isMd): ?>
   <h3>Recommended range table</h3>
