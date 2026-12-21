@@ -70,27 +70,23 @@ switch ($action) {
             cqRespond($wantsJson, ['ok' => false, 'error' => $r['error']], 422, $back . '#' . ($action === 'answer' ? 'your-answer' : 'post-' . (int)$parent));
         }
         unset($_SESSION['cq_draft']);
-        cqRespond($wantsJson, ['ok' => true, 'id' => $r['id'], 'flash' => $action === 'answer' ? 'Your answer was posted.' : 'Reply posted.'], 200, $back . '#post-' . $r['id']);
+        cqRespond($wantsJson, ['ok' => true, 'id' => $r['id'], 'flash' => $action === 'answer' ? 'Reply posted.' : 'Reply posted.'], 200, $back . '#post-' . $r['id']);
         break;
 
-    case 'vote':
+    case 'react':
         $type = (string)($_POST['target'] ?? '');
-        $id = $type === 'topic' ? $topicId : $postId;
-        $r = cqVote($type, $id, $uid, (int)($_POST['value'] ?? 0));
+        if ($type === 'post' && (int)(cqPostById($postId)['topic_id'] ?? 0) !== $topicId) $postId = 0;
+        $id = $type === 'post' ? $postId : $topicId;
+        $r = cqReact($type, $id, $uid, (string)($_POST['reaction'] ?? ''));
+        if ($r['ok']) { require_once __DIR__ . '/partials_qa.php'; $r['html'] = qaReactBar($type, $id, $topicId, $uid); }
         cqRespond($wantsJson, $r, $r['ok'] ? 200 : 422, $back . ($type === 'post' ? '#post-' . $postId : ''));
-        break;
-
-    case 'accept':
-        $r = cqAcceptAnswer($postId, $uid);
-        $r['flash'] = $r['ok'] ? ($r['accepted'] ? 'Answer accepted.' : 'Accepted mark removed.') : null;
-        cqRespond($wantsJson, $r, $r['ok'] ? 200 : 403, $back . '#post-' . $postId);
         break;
 
     case 'edit':
         $r = cqEditPost($postId, $uid, (string)($_POST['body'] ?? ''));
         $r['flash'] = $r['ok'] ? 'Saved.' : null;
         if ($r['ok']) {
-            $r['html'] = renderUserMarkdown((string)(cqPostById($postId)['body'] ?? ''));
+            $r['html'] = cqLinkify(renderUserMarkdown((string)(cqPostById($postId)['body'] ?? '')));
         }
         cqRespond($wantsJson, $r, $r['ok'] ? 200 : 422, $back . '#post-' . $postId);
         break;
@@ -105,7 +101,7 @@ switch ($action) {
     case 'lock':
     case 'unlock':
         $r = cqSetLocked($topicId, $uid, $action === 'lock');
-        $r['flash'] = $r['ok'] ? ($action === 'lock' ? 'Question locked.' : 'Question unlocked.') : null;
+        $r['flash'] = $r['ok'] ? ($action === 'lock' ? 'Discussion locked.' : 'Discussion unlocked.') : null;
         cqRespond($wantsJson, $r, $r['ok'] ? 200 : 403, $back);
         break;
 

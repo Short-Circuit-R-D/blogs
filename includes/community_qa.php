@@ -15,6 +15,7 @@
 require_once __DIR__ . '/community_content.php';
 require_once __DIR__ . '/permissions.php';
 require_once __DIR__ . '/settings.php';
+require_once __DIR__ . '/community_social.php';
 
 const CQ_ANSWER_MIN = 10;
 const CQ_ANSWER_MAX = 20000;
@@ -44,14 +45,15 @@ function cqEnsureSchema(): bool
         $pdo = db();
         $row = $pdo->query(
             "SELECT
-               (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('community_posts','community_votes')) AS t,
+               (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('community_posts','community_reactions')) AS t,
                (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'discussion_topics'
-                   AND COLUMN_NAME IN ('view_count','score','answer_count','accepted_post_id','is_locked','last_activity_at')) AS c,
+                   AND COLUMN_NAME IN ('view_count','score','answer_count','accepted_post_id','is_locked','last_activity_at','post_type')) AS c,
                (SELECT COUNT(*) FROM permissions WHERE slug IN ('community.answer','community.vote','community.moderate_posts')) AS p"
         )->fetch();
-        if ((int)$row['t'] === 2 && (int)$row['c'] === 6 && (int)$row['p'] === 3) return $ready = true;
+        if ((int)$row['t'] === 2 && (int)$row['c'] === 7 && (int)$row['p'] === 3) return $ready = true;
 
         $cols = [
+            'post_type'        => "VARCHAR(20) NOT NULL DEFAULT 'discussion'",
             'view_count'       => 'INT UNSIGNED NOT NULL DEFAULT 0',
             'score'            => 'INT NOT NULL DEFAULT 0',
             'answer_count'     => 'INT UNSIGNED NOT NULL DEFAULT 0',
@@ -97,18 +99,18 @@ function cqEnsureSchema(): bool
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
         );
         $pdo->exec(
-            "CREATE TABLE IF NOT EXISTS community_votes (
-               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            "CREATE TABLE IF NOT EXISTS community_reactions (
                target_type ENUM('topic','post') NOT NULL,
                target_id INT UNSIGNED NOT NULL,
                user_id INT UNSIGNED NOT NULL,
-               value TINYINT NOT NULL,
+               reaction VARCHAR(10) NOT NULL,
                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-               UNIQUE KEY uq_vote (target_type, target_id, user_id),
-               KEY idx_vote_user (user_id),
-               CONSTRAINT fk_cvote_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+               PRIMARY KEY (target_type, target_id, user_id, reaction),
+               CONSTRAINT fk_creact_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
         );
+        // Carry over up/down votes from update 8 as likes/dislikes.
+        try { $pdo->exec("INSERT IGNORE INTO community_reactions (target_type, target_id, user_id, reaction) SELECT target_type, target_id, user_id, IF(value > 0, 'like', 'dislike') FROM community_votes"); } catch (Throwable $e) { /* no old votes table */ }
 
         // Permissions, in the same dashboard group as topics.create.
         $grp = $pdo->query("SELECT group_name FROM permissions WHERE slug = 'topics.create'")->fetchColumn() ?: 'Community';
@@ -229,7 +231,7 @@ function cqPostUrl(array $topic, int $postId): string
 function cqRecountTopic(int $topicId, bool $bumpActivity = false): void
 {
     $pdo = db();
-    $pdo->prepare("UPDATE discussion_topics SET answer_count = (SELECT COUNT(*) FROM community_posts WHERE topic_id = ? AND kind = 'answer' AND status = 'visible') WHERE id = ?")
+    $pdo->prepare("UPDATE discussion_topics SET answer_count = (SELECT COUNT(*) FROM community_posts WHERE topic_id = ? AND status = 'visible') WHERE id = ?")
         ->execute([$topicId, $topicId]);
     $pdo->prepare(
         "UPDATE discussion_topics t SET t.accepted_post_id = NULL
@@ -268,18 +270,18 @@ function cqAddPost(int $topicId, int $uid, string $kind, ?int $parentId, string 
     $fail = static fn(string $m): array => ['ok' => false, 'error' => $m, 'id' => 0];
     if (!cqReady()) return $fail('Community is being upgraded. Try again in a minute.');
     if (!in_array($kind, ['answer', 'reply'], true)) return $fail('Unknown post type.');
-    if (!cqCan($uid, 'community.answer')) return $fail('Your account is not allowed to answer or reply in Community.');
+    if (!cqCan($uid, 'community.answer')) return $fail('Your account is not allowed to reply in Community.');
 
     $topic = cqTopicById($topicId);
-    if (!$topic || $topic['status'] !== 'approved') return $fail('This question is not open for answers.');
+    if (!$topic || $topic['status'] !== 'approved') return $fail('This post is not open for replies.');
     $mod = cqIsMod($uid);
-    if (!empty($topic['is_locked']) && !$mod) return $fail('This question is locked. No new answers or replies.');
+    if (!empty($topic['is_locked']) && !$mod) return $fail('This discussion is locked.');
 
     $body = cqNormalizeBody($rawBody);
-    $min = $kind === 'answer' ? CQ_ANSWER_MIN : CQ_REPLY_MIN;
+    $min = CQ_REPLY_MIN;
     $max = $kind === 'answer' ? CQ_ANSWER_MAX : CQ_REPLY_MAX;
     if (cqLen($body) < $min) return $fail($kind === 'answer'
-        ? 'Your answer is too short. Explain it in at least ' . $min . ' characters.'
+        ? 'Write a little more before you post your reply.'
         : 'Write a little more before you post your reply.');
     if (cqLen($body) > $max) return $fail('That is too long (max ' . number_format($max) . ' characters).');
 
@@ -412,114 +414,7 @@ function cqSetLocked(int $topicId, int $uid, bool $lock): array
     return ['ok' => true, 'error' => null, 'locked' => $lock];
 }
 
-/**
- * Mark an answer as the accepted one (the asker or a moderator). Accepting the accepted answer again un-accepts it.
- * @return array{ok:bool, error:?string, accepted:bool}
- */
-function cqAcceptAnswer(int $postId, int $uid): array
-{
-    $fail = static fn(string $m): array => ['ok' => false, 'error' => $m, 'accepted' => false];
-    $post = cqPostById($postId);
-    if (!$post || $post['kind'] !== 'answer' || $post['status'] !== 'visible') return $fail('Only a visible answer can be accepted.');
-    $topic = cqTopicById((int)$post['topic_id']);
-    if (!$topic) return $fail('Question not found.');
-    $isAsker = (int)$topic['user_id'] === $uid;
-    if (!$isAsker && !cqIsMod($uid)) return $fail('Only the person who asked can accept an answer.');
-
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
-        if ((int)$post['is_accepted'] === 1) {
-            $pdo->prepare('UPDATE community_posts SET is_accepted = 0 WHERE id = ?')->execute([$postId]);
-            $pdo->prepare('UPDATE discussion_topics SET accepted_post_id = NULL WHERE id = ?')->execute([(int)$topic['id']]);
-            $accepted = false;
-        } else {
-            $pdo->prepare("UPDATE community_posts SET is_accepted = 0 WHERE topic_id = ? AND kind = 'answer'")->execute([(int)$topic['id']]);
-            $pdo->prepare('UPDATE community_posts SET is_accepted = 1 WHERE id = ?')->execute([$postId]);
-            $pdo->prepare('UPDATE discussion_topics SET accepted_post_id = ?, last_activity_at = NOW() WHERE id = ?')->execute([$postId, (int)$topic['id']]);
-            $accepted = true;
-        }
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        return $fail('Could not save that. Try again.');
-    }
-    return ['ok' => true, 'error' => null, 'accepted' => $accepted];
-}
-
 /* ------------------------------------------------------------------ voting */
-
-/**
- * Vote on a question ('topic') or an answer/reply ('post'). $value 1 or -1; voting the same way again removes the vote.
- * Replies take up-votes only. Nobody votes on their own content.
- * @return array{ok:bool, error:?string, score:int, my:int}
- */
-function cqVote(string $type, int $id, int $uid, int $value): array
-{
-    $fail = static fn(string $m): array => ['ok' => false, 'error' => $m, 'score' => 0, 'my' => 0];
-    if (!cqReady()) return $fail('Community is being upgraded.');
-    if (!in_array($type, ['topic', 'post'], true) || !in_array($value, [1, -1], true)) return $fail('Bad vote.');
-    if (!cqCan($uid, 'community.vote')) return $fail('Your account is not allowed to vote.');
-
-    if ($type === 'topic') {
-        $row = cqTopicById($id);
-        if (!$row || $row['status'] !== 'approved') return $fail('Question not found.');
-        $ownerId = (int)$row['user_id']; $topicId = (int)$row['id']; $locked = !empty($row['is_locked']);
-    } else {
-        $row = cqPostById($id);
-        if (!$row || $row['status'] !== 'visible') return $fail('Post not found.');
-        $t = cqTopicById((int)$row['topic_id']);
-        if (!$t || $t['status'] !== 'approved') return $fail('Question not found.');
-        if ($row['kind'] === 'reply' && $value < 0) return $fail('Replies can only be up-voted.');
-        $ownerId = (int)$row['user_id']; $topicId = (int)$t['id']; $locked = !empty($t['is_locked']);
-    }
-    if ($ownerId === $uid) return $fail('You cannot vote on your own post.');
-    if ($locked && !cqIsMod($uid)) return $fail('This question is locked.');
-
-    $pdo = db();
-    try {
-        $pdo->beginTransaction();
-        $st = $pdo->prepare('SELECT id, value FROM community_votes WHERE target_type = ? AND target_id = ? AND user_id = ? FOR UPDATE');
-        $st->execute([$type, $id, $uid]);
-        $existing = $st->fetch();
-        $my = $value;
-        if ($existing && (int)$existing['value'] === $value) {
-            $pdo->prepare('DELETE FROM community_votes WHERE id = ?')->execute([(int)$existing['id']]);
-            $my = 0;
-        } elseif ($existing) {
-            $pdo->prepare('UPDATE community_votes SET value = ?, created_at = NOW() WHERE id = ?')->execute([$value, (int)$existing['id']]);
-        } else {
-            $pdo->prepare('INSERT INTO community_votes (target_type, target_id, user_id, value) VALUES (?,?,?,?)')->execute([$type, $id, $uid, $value]);
-        }
-        $sum = $pdo->prepare('SELECT COALESCE(SUM(value), 0) FROM community_votes WHERE target_type = ? AND target_id = ?');
-        $sum->execute([$type, $id]);
-        $score = (int)$sum->fetchColumn();
-        $table = $type === 'topic' ? 'discussion_topics' : 'community_posts';
-        $pdo->prepare("UPDATE $table SET score = ? WHERE id = ?")->execute([$score, $id]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        return $fail('Could not save your vote. Try again.');
-    }
-    return ['ok' => true, 'error' => null, 'score' => $score, 'my' => $my];
-}
-
-/** The signed-in person's votes on one question page: ['topic' => 1|-1|0, 'post' => [postId => 1|-1]]. */
-function cqMyVotes(?int $uid, int $topicId): array
-{
-    $out = ['topic' => 0, 'post' => []];
-    if (!$uid || !cqReady()) return $out;
-    $st = db()->prepare("SELECT value FROM community_votes WHERE target_type = 'topic' AND target_id = ? AND user_id = ?");
-    $st->execute([$topicId, $uid]);
-    $out['topic'] = (int)($st->fetchColumn() ?: 0);
-    $st = db()->prepare(
-        "SELECT v.target_id, v.value FROM community_votes v JOIN community_posts p ON p.id = v.target_id
-          WHERE v.target_type = 'post' AND v.user_id = ? AND p.topic_id = ?"
-    );
-    $st->execute([$uid, $topicId]);
-    foreach ($st->fetchAll() as $r) $out['post'][(int)$r['target_id']] = (int)$r['value'];
-    return $out;
-}
 
 /* ------------------------------------------------------------------ reading: the thread of one question */
 
@@ -529,7 +424,7 @@ function cqMyVotes(?int $uid, int $topicId): array
  * Each answer gets 'replies' = flat list in reading order, every reply with 'depth' (1 = reply to the answer) and 'reply_to' (name).
  * Hidden posts are dropped, except that a hidden post with visible replies under it stays as a "removed" stub, and moderators see everything.
  */
-function cqThread(int $topicId, bool $isMod, string $answerSort = 'votes'): array
+function cqThread(int $topicId, bool $isMod, string $answerSort = 'oldest'): array
 {
     if (!cqReady()) return [];
     $st = db()->prepare(
@@ -572,15 +467,12 @@ function cqThread(int $topicId, bool $isMod, string $answerSort = 'votes'): arra
         $answers[] = $p;
     }
 
-    usort($answers, static function (array $a, array $b) use ($answerSort): int {
-        // A removed stub never outranks a live answer.
-        $av = $a['status'] === 'visible' ? 0 : 1; $bv = $b['status'] === 'visible' ? 0 : 1;
-        if ($av !== $bv) return $av <=> $bv;
-        if ((int)$a['is_accepted'] !== (int)$b['is_accepted']) return (int)$b['is_accepted'] <=> (int)$a['is_accepted'];
-        if ($answerSort === 'newest') return [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']];
-        if ($answerSort === 'oldest') return [$a['created_at'], $a['id']] <=> [$b['created_at'], $b['id']];
-        return [(int)$b['score'], $a['created_at'], $a['id']] <=> [(int)$a['score'], $b['created_at'], $b['id']];
-    });
+    if ($answerSort === 'newest') $answers = array_reverse($answers);
+    elseif ($answerSort === 'liked') {
+        $likes = [];
+        foreach ($answers as $x) $likes[$x['id']] = cqReactions('post', $x['id'], null)['counts']['like'] ?? 0;
+        usort($answers, static fn($x, $y) => [$likes[$y['id']], $x['id']] <=> [$likes[$x['id']], $y['id']]);
+    }
     return $answers;
 }
 
@@ -602,8 +494,9 @@ function cqListTopics(array $f): array
     $where = "t.status = 'approved'";
     $params = [];
     if ($category !== '') { $where .= ' AND t.category = ?'; $params[] = $category; }
-    if ($sort === 'unanswered') $where .= ' AND t.answer_count = 0';
-    if ($sort === 'solved') $where .= ' AND t.accepted_post_id IS NOT NULL';
+    if ($sort === 'quiet') $where .= ' AND t.answer_count = 0';
+    $type = (string)($f['type'] ?? '');
+    if (isset(CQ_TYPES[$type])) { $where .= ' AND t.post_type = ?'; $params[] = $type; }
     foreach (array_slice(searchWords($q), 0, 6) as $w) {
         $where .= ' AND (t.title LIKE ? OR t.body LIKE ?)';
         $like = '%' . likeEscape($w) . '%';
@@ -611,8 +504,8 @@ function cqListTopics(array $f): array
     }
     $order = match ($sort) {
         'newest'     => 't.created_at DESC, t.id DESC',
-        'votes'      => 't.score DESC, t.created_at DESC',
-        'unanswered' => 't.created_at DESC, t.id DESC',
+        'liked'      => "(SELECT COUNT(*) FROM community_reactions r WHERE r.target_type = 'topic' AND r.target_id = t.id AND r.reaction = 'like') DESC, t.created_at DESC",
+        'quiet'      => 't.created_at DESC, t.id DESC',
         default      => 'COALESCE(t.last_activity_at, t.created_at) DESC, t.id DESC',
     };
 
@@ -623,7 +516,7 @@ function cqListTopics(array $f): array
     $page = min($page, $pages);
 
     $st = db()->prepare(
-        "SELECT t.id, t.title, t.slug, t.category, t.body, t.created_at, t.score, t.view_count, t.answer_count, t.accepted_post_id, t.is_locked,
+        "SELECT t.id, t.title, t.slug, t.category, t.body, t.created_at, t.post_type, t.view_count, t.answer_count, t.is_locked,
                 COALESCE(t.last_activity_at, t.created_at) AS active_at, u.name AS author_name, u.role AS author_role
            FROM discussion_topics t JOIN users u ON u.id = t.user_id
           WHERE $where ORDER BY $order LIMIT ? OFFSET ?"

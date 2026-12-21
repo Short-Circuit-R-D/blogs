@@ -48,29 +48,6 @@ function qaTeamPill(?string $legacyRole): string
     return $l !== '' ? ' <span class="qa-team">' . e($l) . '</span>' : '';
 }
 
-/**
- * Vote rail for a question or a post.
- * $target 'topic'|'post'. $can = may this person vote at all; $mine = their current vote; $isOwn = their own content.
- * $upOnly hides the down arrow (replies). Guests get the same buttons; the script sends them to the login page.
- */
-function qaVoteRail(string $target, int $id, int $topicId, int $score, int $mine, bool $signedIn, bool $can, bool $isOwn, bool $locked, bool $upOnly = false): string
-{
-    $reason = '';
-    if (!$signedIn) $reason = '';
-    elseif ($isOwn) $reason = 'You cannot vote on your own post';
-    elseif (!$can) $reason = 'Your account cannot vote';
-    elseif ($locked) $reason = 'This question is locked';
-    $dis = $reason !== '' ? ' disabled title="' . e($reason) . '"' : '';
-    $guest = $signedIn ? '' : ' data-guest="1"';
-    $h = '<div class="qa-vote-group" data-qa-vote data-target="' . e($target) . '" data-id="' . $id . '" data-topic="' . $topicId . '"' . $guest . '>';
-    $h .= '<button type="button" class="qa-vote' . ($mine === 1 ? ' on' : '') . '" data-value="1" aria-label="Up-vote" aria-pressed="' . ($mine === 1 ? 'true' : 'false') . '"' . $dis . ($reason === '' ? ' title="This is useful"' : '') . '>' . qaIcon('up') . '</button>';
-    $h .= '<div class="qa-score" data-qa-score aria-live="polite">' . $score . '</div>';
-    if (!$upOnly) {
-        $h .= '<button type="button" class="qa-vote' . ($mine === -1 ? ' on' : '') . '" data-value="-1" aria-label="Down-vote" aria-pressed="' . ($mine === -1 ? 'true' : 'false') . '"' . $dis . ($reason === '' ? ' title="This is not helpful"' : '') . '>' . qaIcon('down') . '</button>';
-    }
-    return $h . '</div>';
-}
-
 /** Author card shown at the bottom of a question/answer. */
 function qaAuthorCard(string $label, string $name, ?string $role, ?string $created, ?string $edited = null): string
 {
@@ -94,4 +71,24 @@ function qaActionForm(string $action, array $fields, string $label, string $icon
     return '<form method="post" action="community_action.php"' . ($confirm !== '' ? ' data-confirm="' . e($confirm) . '"' : '') . '>'
         . qaHidden(['action' => $action] + $fields)
         . '<button type="submit" class="' . e($class) . '">' . qaIcon($icon) . '<span>' . e($label) . '</span></button></form>';
+}
+
+/** Like, dislike and reactions for a post or a reply. A plain form, so it also works without JavaScript. */
+function qaReactBar(string $type, int $id, int $topicId, ?int $uid): string
+{
+    $r = cqReactions($type, $id, $uid);
+    $btn = static function (string $k) use ($r): string {
+        $n = $r['counts'][$k] ?? 0; $on = isset($r['mine'][$k]);
+        return '<button class="sc-react' . ($on ? ' on' : '') . '" name="reaction" value="' . $k . '" aria-pressed="' . ($on ? 'true' : 'false') . '" aria-label="' . $k . '">' . CQ_REACTIONS[$k] . ($n ? ' <b>' . $n . '</b>' : '') . '</button>';
+    };
+    $used = ''; $more = '';
+    foreach (array_keys(CQ_REACTIONS) as $k) {
+        if ($k === 'like' || $k === 'dislike') continue;
+        if (!empty($r['counts'][$k])) $used .= $btn($k); else $more .= $btn($k);
+    }
+    return '<form class="sc-reacts" method="post" action="community_action.php" data-react>'
+        . qaHidden(['action' => 'react', 'target' => $type, 'topic_id' => $topicId, 'post_id' => $type === 'post' ? $id : 0])
+        . $btn('like') . $btn('dislike') . $used
+        . ($more !== '' ? '<details><summary class="sc-react" aria-label="Add a reaction">☺+</summary><span>' . $more . '</span></details>' : '')
+        . '</form>';
 }

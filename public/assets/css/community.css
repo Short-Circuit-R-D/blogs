@@ -287,3 +287,17 @@ body.dark .qa-sort a.active{background:var(--sc-red);border-color:var(--sc-red);
 .qa-link.on{color:var(--sc-red);}
 .qa-link[disabled]{opacity:.5;cursor:default;}
 .qa-link[disabled]:hover{color:var(--sc-text-muted);}
+
+/* Reactions and post types (article tokens) */
+.sc-reacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;}
+.sc-react{display:inline-flex;gap:4px;align-items:center;min-height:32px;padding:2px 12px;border:1px solid var(--sc-border,#ddd);border-radius:999px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:.85rem;list-style:none;}
+.sc-react:hover,.sc-react.on{border-color:#eb1b26;color:#eb1b26;}
+.sc-reacts details[open]{display:flex;flex-wrap:wrap;gap:6px;}
+.sc-reacts details span{display:inline-flex;flex-wrap:wrap;gap:4px;margin-inline-start:6px;}
+.sc-type{color:#eb1b26;border-color:#eb1b26;}
+.qa-item.sc-post{grid-template-columns:minmax(0,1fr);}
+.sc-thread{margin-bottom:12px;}
+.sc-thread>.qa-reply.d0{margin-inline-start:0;}
+
+/* The post has no vote column any more: one full-width column. */
+.qa-wrap .qa-post.qa-question{grid-template-columns:minmax(0,1fr);}

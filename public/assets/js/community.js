@@ -17,37 +17,22 @@
     setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3200);
   }
 
-  /* ---------- voting ---------- */
+  /* ---------- like, dislike, reactions ---------- */
   document.addEventListener('click', function (ev) {
-    var btn = ev.target.closest('[data-qa-vote] button[data-value]');
-    if (!btn || btn.disabled) return;
-    var box = btn.closest('[data-qa-vote]');
-    if (box.hasAttribute('data-guest')) { window.location.href = 'login.php'; return; }
-    if (box.__busy) return;
-    box.__busy = true;
-    var fd = new FormData();
-    fd.append('action', 'vote');
-    fd.append('target', box.getAttribute('data-target'));
-    fd.append('topic_id', box.getAttribute('data-topic'));
-    if (box.getAttribute('data-target') === 'post') fd.append('post_id', box.getAttribute('data-id'));
-    fd.append('value', btn.getAttribute('data-value'));
-    fd.append('csrf', csrf);
+    var btn = ev.target.closest('[data-react] button[name="reaction"]');
+    if (!btn) return;
+    ev.preventDefault();
+    var form = btn.closest('form'), fd = new FormData(form);
+    fd.append('reaction', btn.value);
     fetch('community_action.php', { method: 'POST', body: fd, credentials: 'same-origin',
       headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unexpected answer from the server.' }; }); })
-      .then(function (j) {
-        if (j && j.login) { window.location.href = 'login.php'; return; }
-        if (!j || !j.ok) { toast((j && j.error) || 'Could not save your vote.'); return; }
-        var score = $('[data-qa-score]', box);
-        if (score) score.textContent = j.score;
-        $$('button[data-value]', box).forEach(function (b) {
-          var on = parseInt(b.getAttribute('data-value'), 10) === j.my;
-          b.classList.toggle('on', on);
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.login) { location.href = 'login.php'; return; }
+        if (!d.ok) { toast(d.error || 'Could not save your reaction.'); return; }
+        form.outerHTML = d.html;
       })
-      .catch(function () { toast('Network problem. Try again.'); })
-      .then(function () { box.__busy = false; });
+      .catch(function () { toast('Network problem. Try again.'); });
   });
 
   /* ---------- reply + edit toggles ---------- */

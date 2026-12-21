@@ -28,6 +28,7 @@ if ($editId) {
 
 $title    = $existing['title'] ?? '';
 $category = $existing['category'] ?? '';
+$type     = cqType($_POST['post_type'] ?? $existing['post_type'] ?? null);
 $body     = $existing['body'] ?? '';
 $error = null;
 
@@ -47,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (mb_strlen($cat) > 60) {
         $error = 'Category is too long (max 60 characters).';
     } elseif (mb_strlen($body) > TOPIC_BODY_MAX) {
-        $error = 'Your question is too long (max ' . number_format(TOPIC_BODY_MAX) . ' characters).';
+        $error = 'Your post is too long (max ' . number_format(TOPIC_BODY_MAX) . ' characters).';
     } else {
         $status = $autoPublish ? 'approved' : 'pending';
         $decidedBy = $autoPublish ? 'Auto-published' : null;
@@ -68,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db()->prepare('UPDATE discussion_topics SET last_activity_at = NOW() WHERE id = ?')->execute([(int)db()->lastInsertId()]);
             }
         }
+        if ($ready) db()->prepare('UPDATE discussion_topics SET post_type = ? WHERE slug = ?')->execute([$type, $slug]);
         redirect($autoPublish ? cqTopicUrl($slug) : 'account.php?posted=1');
     }
 }
@@ -75,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $cats = [];
 try { $cats = getDiscussionCategories(); } catch (Throwable $e) {}
 
-$pageTitle = $existing ? 'Edit your question' : 'Ask a question';
+$pageTitle = $existing ? 'Edit your post' : 'New post';
 $pageRobots = 'noindex, nofollow';
 $pageStyles = ['assets/css/community.css'];
 include __DIR__ . '/partials_header.php';
@@ -85,10 +87,10 @@ include __DIR__ . '/partials_header.php';
   <section class="qa-hero">
     <div>
       <p class="eyebrow">Community</p>
-      <h1><?= $existing ? 'Edit your question' : 'Ask a question' ?></h1>
+      <h1><?= $existing ? 'Edit your post' : 'New post' ?></h1>
       <p><?= $autoPublish
-            ? 'Your account publishes questions immediately.'
-            : 'A Short Circuit moderator reviews your question before it appears on the Community page.' ?>
+            ? 'Your account publishes posts immediately.'
+            : 'A Short Circuit moderator reviews your post before it appears on the Community page.' ?>
          <?= $existing ? ' Saving sends it back through that process.' : '' ?></p>
     </div>
   </section>
@@ -102,8 +104,14 @@ include __DIR__ . '/partials_header.php';
           <?php if ($existing): ?><input type="hidden" name="id" value="<?= (int)$existing['id'] ?>"><?php endif; ?>
 
           <div class="qa-field">
+            <label for="qa-type">What are you posting?</label>
+            <select id="qa-type" class="qa-input" name="post_type">
+              <?php foreach (CQ_TYPES as $k => $label): ?><option value="<?= $k ?>"<?= $type === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+            </select>
+          </div>
+          <div class="qa-field">
             <label for="qa-title">Title</label>
-            <span class="qa-hint">Be specific, as if you were asking a colleague. A good title is a question.</span>
+            <span class="qa-hint">Say in one line what the post is about.</span>
             <input id="qa-title" type="text" class="qa-input qa-input-lg" name="title" value="<?= e($title) ?>" maxlength="160" required autofocus
                    placeholder="e.g. What illuminance does EN 12464-1 require for a CNC workshop?">
           </div>
@@ -122,12 +130,12 @@ include __DIR__ . '/partials_header.php';
 
           <div class="qa-field">
             <span class="lbl">Details</span>
-            <span class="qa-hint">Say what you tried, what you expected, and add numbers, a plan or a photo if it helps.</span>
-            <?php scRenderMdEditor('body', $body, 'topic-' . ($existing ? (int)$existing['id'] : 'new') . '-u' . $meId, TOPIC_BODY_MAX, 'Describe your question. Add images, links, lists and tables from the toolbar…'); ?>
+            <span class="qa-hint">Explain the idea or information. Paste links, numbers or a photo if they help.</span>
+            <?php scRenderMdEditor('body', $body, 'topic-' . ($existing ? (int)$existing['id'] : 'new') . '-u' . $meId, TOPIC_BODY_MAX, 'Write your post. Add images, links, lists and tables from the toolbar…'); ?>
           </div>
 
           <div class="qa-ask-actions">
-            <button type="submit" class="qa-btn"><?= $autoPublish ? 'Publish question' : 'Submit for review' ?></button>
+            <button type="submit" class="qa-btn"><?= $autoPublish ? 'Publish post' : 'Submit for review' ?></button>
             <a href="<?= $existing ? e(cqTopicUrl($existing['slug'])) : 'topics.php' ?>" class="qa-btn qa-btn-quiet">Cancel</a>
             <span class="qa-hint">Be respectful and keep it relevant to lighting.</span>
           </div>
@@ -137,10 +145,10 @@ include __DIR__ . '/partials_header.php';
 
     <aside class="qa-side" aria-label="Tips">
       <div class="qa-card red-edge">
-        <h3>A good question</h3>
+        <h3>A good post</h3>
         <ol class="qa-steps">
           <li><span><strong>Search first.</strong> It may already be answered.</span></li>
-          <li><span><strong>One problem</strong> per question, with a clear title.</span></li>
+          <li><span><strong>One idea</strong> per post, with a clear title.</span></li>
           <li><span><strong>Show your context:</strong> room size, standard, fixture, what you measured.</span></li>
           <li><span><strong>Come back</strong> and mark the answer that solved it.</span></li>
         </ol>
