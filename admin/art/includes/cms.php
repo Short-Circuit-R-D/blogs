@@ -157,7 +157,7 @@ function sc_md_excerpt(string $md, int $max = 280): string
 {
     $md = preg_replace('/^---\n.*?\n---\n?/s', '', str_replace("\r\n", "\n", $md));
     foreach (preg_split('/\n{2,}/', $md) as $para) {
-        $para = trim($para);
+        $para = trim(preg_replace('/^:::.*$/m', '', $para));
         if ($para === '' || preg_match('/^(#|>|```|\||!\[|[-*+]\s|\d+\.\s|---)/u', $para)) continue;
         $para = preg_replace('/!?\[([^\]]*)\]\([^)]*\)/u', '$1', $para);
         $para = trim(preg_replace('/[*_`~]+|\s+/u', ' ', $para));

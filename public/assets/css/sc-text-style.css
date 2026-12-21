@@ -1,0 +1,11 @@
+/* Controlled text styles (:::style blocks). Shared by the site, admin and both editors. */
+.sc-size-sm{--sc-k:.85}.sc-size-lg{--sc-k:1.25}.sc-size-xl{--sc-k:1.6}
+.sc-st[class*="sc-size-"] :is(p,li,td,th,blockquote){font-size:calc(1rem * var(--sc-k))!important}
+.sc-st[class*="sc-size-"] :is(h2,h3,h4){font-size:calc(1.5rem * var(--sc-k))!important}
+.sc-font-poppins *{font-family:'Poppins',sans-serif!important}
+.sc-font-anton *{font-family:'Anton',sans-serif!important;text-transform:uppercase}
+.sc-font-arabic *{font-family:'IBM Plex Sans Arabic',sans-serif!important}
+.sc-color-red *{color:#eb1b26!important}.sc-color-darkred *{color:#a40e16!important}.sc-color-grey *{color:#777!important}
+.sc-align-left *{text-align:left!important}.sc-align-center *{text-align:center!important}
+.sc-align-right *{text-align:right!important}.sc-align-justify *{text-align:justify!important}
+.sc-style-select{font:500 11px 'Poppins',sans-serif;height:28px;border:1px solid #444;border-radius:4px;background:#1a1a1a;color:#fff;padding:0 4px}

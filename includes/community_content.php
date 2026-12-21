@@ -55,7 +55,7 @@ function renderUserMarkdown(string $markdown): string
 /** Plain-text version of Markdown for meta descriptions and excerpts. */
 function markdownPlainText(string $markdown, int $max = 180): string
 {
-    $t = preg_replace('/<!--.*?-->/s', ' ', $markdown) ?? $markdown;
+    $t = preg_replace('/<!--[\s\S]*?-->|^:::.*$/m', ' ', $markdown) ?? $markdown;
     $t = preg_replace('/!\[[^\]]*\]\([^)]*\)(\{[^}]*\})?/', ' ', $t) ?? $t;
     $t = preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $t) ?? $t;
     $t = preg_replace('/^```.*$/m', ' ', $t) ?? $t;

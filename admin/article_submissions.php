@@ -25,7 +25,13 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'You cannot review your own submission. Ask another reviewer.';
     }
 
-    if ($selfBlocked) {
+    if ($rev && ($action === 'repend' || $action === 'delete')) {
+        requireCan('articles.publish');
+        $selfBlocked = false; $error = null;
+        $res = awWithdraw($id, $action === 'delete');
+        if ($res['ok']) $notice = $action === 'delete' ? 'Submission deleted.' : 'Moved back to pending.';
+        else $error = $res['error'];
+    } elseif ($selfBlocked) {
         // error already set
     } elseif (!$rev) {
         $error = 'Version not found.';
@@ -165,6 +171,14 @@ include __DIR__ . '/partials_header.php';
       <div class="alert" style="margin:10px 0 0;background:#fff8eb;border-color:#f3dfb6;color:#7a4f01;">
         <strong>Reviewer note:</strong> <?= e($s['last_note']) ?>
       </div>
+    <?php endif; ?>
+
+    <?php if (can('articles.publish')): ?>
+    <form method="post" style="display:flex;gap:8px;margin-top:10px;" onsubmit="return confirm('If this version is live, the previous one is restored, or the article is hidden. Continue?');">
+      <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
+      <?php if (!$isPending): ?><button name="action" value="repend" class="btn-secondary">Back to pending</button><?php endif; ?>
+      <button name="action" value="delete" class="action-btn action-btn-danger">Delete submission</button>
+    </form>
     <?php endif; ?>
 
     <?php if ($isPending): ?>

@@ -85,6 +85,7 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
 <?php foreach ((array)($pageStyles ?? []) as $__css): ?>
 <link rel="stylesheet" href="<?= e($__css) ?>?v=<?= (int)@filemtime(__DIR__ . '/' . $__css) ?>">
 <?php endforeach; ?>
+<link rel="stylesheet" href="<?= e(appRootBase() . '/public/assets/css/sc-text-style.css') ?>">
 </head>
 <body>
 <header class="header">

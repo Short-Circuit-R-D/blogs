@@ -129,6 +129,17 @@ function renderArticleMarkdown(string $markdown): void
     for ($i = 0, $n = count($lines); $i < $n;) {
         $line = $lines[$i];
         if (trim($line) === '') { $i++; continue; }
+        if (preg_match('/^:::style((?: (?:size|font|color|align)=[a-z]+)+)\s*$/', $line, $sm)) {
+            $inner = [];
+            for ($i++; $i < $n && !preg_match('/^:::\s*$/', $lines[$i]); $i++) $inner[] = $lines[$i];
+            if ($i < $n) $i++;
+            preg_match_all('/(size|font|color|align)=([a-z]+)/', $sm[1], $at, PREG_SET_ORDER);
+            $class = 'sc-st';
+            foreach ($at as $a) $class .= ' sc-' . $a[1] . '-' . $a[2];
+            ob_start(); renderArticleMarkdown(implode("\n", $inner));
+            $out[] = '<div class="' . $class . '">' . ob_get_clean() . '</div>';
+            continue;
+        }
         if (preg_match('/^#{1,3}\s*$/', $line)) { $i++; continue; } // empty heading block: render nothing (also avoids an endless loop)
         if (preg_match('/^(#{1,3})\s+(.+)$/u', $line, $m)) { $lvl = max(2, strlen($m[1])); $out[] = '<h' . $lvl . '>' . articleMarkdownInline($m[2]) . '</h' . $lvl . '>'; $i++; continue; }
         if (preg_match('/^(-{3,}|\*{3,}|_{3,})\s*$/', $line)) { $out[] = '<hr>'; $i++; continue; }
@@ -162,7 +173,7 @@ function renderArticleMarkdown(string $markdown): void
             continue;
         }
         if (preg_match('/^\s*([-*+]|\d+\.)\s+(.+)$/u', $line, $m)) { $ordered = str_ends_with($m[1], '.'); $items = []; $pattern = $ordered ? '/^\s*\d+\.\s+(.+)$/u' : '/^\s*[-*+]\s+(.+)$/u'; while ($i < $n && preg_match($pattern, $lines[$i], $item)) { $items[] = '<li>' . articleMarkdownInline($item[1]) . '</li>'; $i++; } $out[] = ($ordered ? '<ol>' : '<ul>') . implode('', $items) . ($ordered ? '</ol>' : '</ul>'); continue; }
-        $paragraph = []; while ($i < $n && trim($lines[$i]) !== '' && !preg_match('/^(#{1,3})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/iu', $lines[$i])) { $paragraph[] = $lines[$i++]; } if (!$paragraph) { $paragraph[] = $lines[$i++]; } // always make progress, whatever the line looks like
+        $paragraph = []; while ($i < $n && trim($lines[$i]) !== '' && !preg_match('/^:::|^(#{1,3})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/iu', $lines[$i])) { $paragraph[] = $lines[$i++]; } if (!$paragraph) { $paragraph[] = $lines[$i++]; } // always make progress, whatever the line looks like
         $out[] = '<p>' . articleMarkdownInline(implode("\n", $paragraph)) . '</p>';
     }
     echo '<div class="article-markdown' . ($rtl ? ' article-markdown-rtl' : '') . '"' . ($rtl ? ' dir="rtl"' : '') . '>' . implode("\n", $out) . '</div>';

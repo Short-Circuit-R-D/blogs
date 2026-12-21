@@ -43,7 +43,7 @@ $__navGroups = [
         'label' => 'Review & Inbox',
         'items' => [
             ['show' => can('articles.review'), 'key' => 'article_submissions', 'href' => 'article_submissions', 'icon' => 'submissions', 'label' => 'Submissions', 'badge' => $__badges['article_submissions'], 'title' => 'New articles and edits waiting for review'],
-            ['show' => can('topics.moderate'), 'key' => 'topics', 'href' => 'topics', 'icon' => 'topics', 'label' => 'Community Topics', 'badge' => $__badges['topics'], 'title' => 'Moderate user-submitted discussion topics'],
+            ['show' => can('topics.moderate'), 'key' => 'topics', 'href' => 'topics', 'icon' => 'topics', 'label' => 'Community', 'badge' => $__badges['topics'], 'title' => 'Moderate user-submitted discussion topics'],
             ['show' => can('categories.review_suggestions'), 'key' => 'category_suggestions', 'href' => 'category_suggestions', 'icon' => 'suggestions', 'label' => 'Cat. Suggestions', 'badge' => $__badges['category_suggestions'], 'title' => 'Review author category suggestions'],
             ['show' => can('contacts.view'), 'key' => 'contacts', 'href' => 'contacts', 'icon' => 'contacts', 'label' => 'Messages', 'badge' => $__badges['contacts'], 'title' => 'Unread contact form messages'],
         ],
@@ -83,6 +83,7 @@ $__navGroups = [
 <base href="<?= e(appUrl()) ?>">
 <link rel="stylesheet" href="assets/datatables.min.css">
 <link rel="stylesheet" href="assets/admin.css?v=<?= (int)@filemtime(__DIR__ . '/assets/admin.css') ?>">
+<link rel="stylesheet" href="<?= e(appRootBase() . '/public/assets/css/sc-text-style.css') ?>">
 </head>
 <body>
 <div class="admin-shell">

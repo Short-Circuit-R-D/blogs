@@ -222,7 +222,12 @@ function scCsrfHeaders(extra) {
     wrap.appendChild(buildBlockToolbar(block));
 
     // content
-    wrap.appendChild(buildBlockContent(block, figureNumber));
+    const content = buildBlockContent(block, figureNumber);
+    const st = block.style || {};
+    const holder = document.createElement('div');
+    holder.className = 'sc-st ' + Object.keys(st).filter((k) => st[k]).map((k) => `sc-${k}-${st[k]}`).join(' ');
+    holder.appendChild(content);
+    wrap.appendChild(holder);
 
     return wrap;
   }
@@ -248,6 +253,13 @@ function scCsrfHeaders(extra) {
       bar.appendChild(link);
     }
 
+    window.SCMD.styles.forEach((def) => {
+      bar.appendChild(window.SCMD.styleSelect(def, (block.style || {})[def[0]], (k, v) => {
+        block.style = Object.assign({}, block.style, { [k]: v });
+        markDirty();
+        render();
+      }));
+    });
     bar.append(up, down, dup, del);
     return bar;
   }
@@ -1223,6 +1235,7 @@ function scCsrfHeaders(extra) {
   function blocksToMarkdown(blocks) {
     const parts = [];
     blocks.forEach((b) => {
+      const start = parts.length;
       switch (b.type) {
         case 'h1': parts.push(`# ${b.text || ''}`); break;
         case 'h2': parts.push(`## ${b.text || ''}`); break;
@@ -1266,6 +1279,8 @@ function scCsrfHeaders(extra) {
           break;
         }
       }
+      const open = window.SCMD.styleOpen(b.style || {});
+      if (open && parts.length > start) parts.push(`${open}\n${parts.splice(start).join('\n\n')}\n:::`);
     });
     let md = parts.join('\n\n') + '\n';
     if (state.direction === 'rtl') md = '<!-- dir: rtl -->\n' + md;
@@ -1291,6 +1306,18 @@ function scCsrfHeaders(extra) {
       const line = lines[i];
 
       if (isBlank(line)) { i++; continue; }
+
+      const sm = line.match(/^:::style ((?:\w+=\w+ ?)+)$/);
+      if (sm) {
+        const inner = [];
+        for (i++; i < lines.length && !/^:::\s*$/.test(lines[i]); i++) inner.push(lines[i]);
+        i++;
+        const style = Object.fromEntries(sm[1].trim().split(' ').map((p) => p.split('=')));
+        const dir = state.direction;
+        markdownToBlocks(inner.join('\n')).forEach((x) => blocks.push(Object.assign(x, { style })));
+        state.direction = dir;
+        continue;
+      }
 
       // Heading
       let m = line.match(/^(#{1,6})\s+(.*)$/);
@@ -1403,7 +1430,7 @@ function scCsrfHeaders(extra) {
 
       // Paragraph: gather until blank line or a line starting a new block type
       const paraLines = [];
-      while (i < lines.length && !isBlank(lines[i]) &&
+      while (i < lines.length && !isBlank(lines[i]) && !/^:::/.test(lines[i]) &&
         !/^(#{1,6})\s+/.test(lines[i]) &&
         !/^```/.test(lines[i]) &&
         !/^>\s?/.test(lines[i]) &&

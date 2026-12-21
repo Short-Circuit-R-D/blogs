@@ -60,6 +60,13 @@
       while (i < n) {
         var line = L[i];
         if (line.trim() === '') { i++; continue; }
+        if ((m = line.match(/^:::style((?: (?:size|font|color|align)=[a-z]+)+)\s*$/))) {
+          var inner = []; i++;
+          while (i < n && !/^:::\s*$/.test(L[i])) inner.push(L[i++]);
+          if (i < n) i++;
+          var cls = m[1].trim().split(/\s+/).map(function (a) { return 'sc-' + a.replace('=', '-'); }).join(' ');
+          out.push('<div class="sc-st ' + cls + '">' + makeRenderer(uploadsBase)(inner.join('\n')) + '</div>'); continue;
+        }
         if (/^#{1,4}\s*$/.test(line)) { i++; continue; }
         if ((m = line.match(/^(#{1,4})\s+(.+)$/))) { var lv = Math.max(2, m[1].length); out.push('<h' + lv + '>' + inline(m[2]) + '</h' + lv + '>'); i++; continue; }
         if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
@@ -106,12 +113,32 @@
           out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;
         }
         var para = [];
-        while (i < n && L[i].trim() !== '' && !/^(#{1,4})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/i.test(L[i])) para.push(L[i++]);
+        while (i < n && L[i].trim() !== '' && !/^:::|^(#{1,4})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/i.test(L[i])) para.push(L[i++]);
         if (!para.length) para.push(L[i++]);
         out.push('<p>' + inline(para.join('\n')) + '</p>');
       }
       return '<div class="article-markdown' + (rtl ? ' article-markdown-rtl' : '') + '"' + (rtl ? ' dir="rtl"' : '') + '>' + out.join('\n') + '</div>';
     };
+  }
+
+  /* ---------- controlled text styles ---------- */
+  var STYLES = [
+    ['size', 'Size', [['sm', 'Small'], ['lg', 'Large'], ['xl', 'Extra large']]],
+    ['font', 'Font', [['poppins', 'Poppins'], ['anton', 'Anton'], ['arabic', 'IBM Plex Arabic']]],
+    ['color', 'Color', [['red', 'SC Red'], ['darkred', 'Dark red'], ['grey', 'Grey']]],
+    ['align', 'Align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justify']]]
+  ];
+  function styleSelect(def, value, onPick) {
+    var s = document.createElement('select'); s.className = 'sc-style-select'; s.title = def[1];
+    s.add(new Option(def[1], ''));
+    def[2].forEach(function (o) { s.add(new Option(o[1], o[0])); });
+    s.value = value || '';
+    s.addEventListener('change', function () { onPick(def[0], s.value); });
+    return s;
+  }
+  function styleOpen(st) {
+    var a = STYLES.filter(function (d) { return st[d[0]]; }).map(function (d) { return d[0] + '=' + st[d[0]]; });
+    return a.length ? ':::style ' + a.join(' ') : '';
   }
 
   /* ---------- UI helpers ---------- */
@@ -363,6 +390,24 @@
       }
     });
 
+    /* Style the paragraph(s) around the cursor. */
+    function applyStyle(key, value) {
+      var v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+      var s = v.lastIndexOf('\n\n', a - 1); s = s < 0 ? 0 : s + 2;
+      var e = v.indexOf('\n\n', b); e = e < 0 ? v.length : e;
+      var lines = v.slice(s, e).replace(/\n+$/, '').split('\n'), st = {};
+      if (/^:::style /.test(lines[0])) {
+        lines.shift().slice(9).split(' ').forEach(function (p) { var kv = p.split('='); st[kv[0]] = kv[1]; });
+        if (lines[lines.length - 1] === ':::') lines.pop();
+      }
+      st[key] = value;
+      var open = styleOpen(st), body = lines.join('\n');
+      put(open ? open + '\n' + body + '\n:::' : body, s, e);
+    }
+    STYLES.forEach(function (def) {
+      tools.appendChild(styleSelect(def, '', function (k, val) { applyStyle(k, val); }));
+    });
+
     /* ----- preview, counter, draft ----- */
     var timer = null;
     function renderPreview() {
@@ -412,5 +457,5 @@
 
   function boot() { Array.prototype.forEach.call(document.querySelectorAll('[data-scmd]'), init); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  window.SCMD = { init: init, makeRenderer: makeRenderer };
+  window.SCMD = { styles: STYLES, styleSelect: styleSelect, styleOpen: styleOpen, init: init, makeRenderer: makeRenderer };
 })();

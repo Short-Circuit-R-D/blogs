@@ -394,3 +394,44 @@ function awNotify(int $revisionId, string $decision, ?string $note = null): bool
         return false;
     }
 }
+
+/**
+ * Take a decided version back to 'pending', or delete its record. If it is the LIVE version, the previous approved
+ * version goes back live; with none, the article is hidden.
+ */
+function awWithdraw(int $revisionId, bool $delete): array
+{
+    $pdo = db();
+    try {
+        $pdo->beginTransaction();
+        $st = $pdo->prepare('SELECT r.*, a.live_revision_id, a.markdown_path FROM article_revisions r JOIN articles a ON a.id = r.article_id WHERE r.id = ? FOR UPDATE');
+        $st->execute([$revisionId]);
+        $rev = $st->fetch();
+        if (!$rev) { $pdo->rollBack(); return awResult(false, 'Version not found.'); }
+        $aid = (int)$rev['article_id'];
+        if ((int)$rev['live_revision_id'] === $revisionId) {
+            $p = $pdo->prepare("SELECT * FROM article_revisions WHERE article_id = ? AND id <> ? AND status IN ('superseded','approved') ORDER BY decided_at DESC, id DESC LIMIT 1");
+            $p->execute([$aid, $revisionId]);
+            $prev = $p->fetch();
+            $path = dirname(__DIR__) . '/art/articles/' . basename((string)$rev['markdown_path']);
+            if ($prev && is_file($path)) {
+                $pdo->prepare('UPDATE articles SET title = ?, excerpt = ?, live_revision_id = ? WHERE id = ?')->execute([$prev['title'], $prev['excerpt'], $prev['id'], $aid]);
+                $pdo->prepare("UPDATE article_revisions SET status = 'approved' WHERE id = ?")->execute([$prev['id']]);
+                if (file_put_contents($path, rtrim(str_replace("\r\n", "\n", (string)$prev['markdown'])) . "\n") === false) throw new RuntimeException('Could not restore the previous file.');
+            } else {
+                $pdo->prepare('UPDATE articles SET is_published = 0, live_revision_id = NULL WHERE id = ?')->execute([$aid]);
+            }
+        }
+        if ($delete) {
+            $pdo->prepare('DELETE FROM article_reviews WHERE revision_id = ?')->execute([$revisionId]);
+            $pdo->prepare('DELETE FROM article_revisions WHERE id = ?')->execute([$revisionId]);
+        } else {
+            $pdo->prepare("UPDATE article_revisions SET status = 'pending', decided_at = NULL WHERE id = ?")->execute([$revisionId]);
+        }
+        $pdo->commit();
+        return awResult(true);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        return awResult(false, 'Could not change the submission: ' . $e->getMessage());
+    }
+}

@@ -1,3 +1,4 @@
+@import url('sc-text-style.css');
 /* SC Markdown Editor — brand: https://shortcircuit.company/SCbrand
    Red #eb1b26 / dark red #a40e16 / black / grey #ccc · Poppins body · Anton headlines */
 .scmd{border:1.5px solid var(--sc-border,#dcdcdc);border-radius:var(--radius-md,8px);background:var(--sc-white,#fff);overflow:hidden;font-family:var(--font-body,'Poppins',sans-serif)}

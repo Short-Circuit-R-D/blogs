@@ -79,6 +79,7 @@ include __DIR__ . '/partials_header.php';
         </td>
         <td data-order="<?= e($t['created_at']) ?>" class="cell-muted"><?= e(date('M j, Y', strtotime($t['created_at']))) ?></td>
         <td class="row-actions">
+          <a href="discussion.php?id=<?= (int)$t['id'] ?>" class="action-btn" title="Replies, lock, delete">Manage</a>
           <a href="topic/<?= (int)$t['id'] ?>" class="action-btn" title="Edit topic"><?= adminIcon('edit', 14) ?> Edit</a>
           <?php if ($t['status'] !== 'approved'): ?>
           <form method="post">
