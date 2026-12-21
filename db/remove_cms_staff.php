@@ -55,6 +55,23 @@ if ($has('admin_users') && $has('users', 'legacy_admin_id')) {
     }
 }
 
+// Old logins with no user row yet (never signed in): attach by email, or create the user.
+if ($has('admin_users') && $has('users', 'legacy_admin_id')) {
+    $rows = $pdo->query('SELECT a.* FROM admin_users a LEFT JOIN users u ON u.legacy_admin_id = a.id WHERE u.id IS NULL')->fetchAll();
+    $find = $pdo->prepare('SELECT id, email, password_hash FROM users WHERE email = ?');
+    foreach ($rows as $a) {
+        $email = trim((string)($a['email'] ?? ''));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $email = 'admin-' . (int)$a['id'] . '@admin.invalid';
+        $find->execute([$email]);
+        $u = $find->fetch();
+        $active = !empty($a['is_active']);
+        $moves[] = ['id' => $u ? (int)$u['id'] : null, 'username' => $a['username'], 'email' => $u ? $u['email'] : $email,
+                    'pw' => $active && (!$u || (string)$u['password_hash'] === '') ? $a['password_hash'] : null,
+                    'name' => trim((string)($a['name'] ?? '')) ?: $a['username'], 'active' => $active ? 1 : 0];
+        echo "Old login '{$a['username']}' -> " . ($u ? 'attached to existing user ' : 'NEW user (no role yet) ') . $email . "\n";
+    }
+}
+
 // Lock-out guard: someone must still be able to get in as Super Admin.
 $supers = $pdo->query("SELECT u.id, u.email, u.password_hash, u.role FROM users u
                        JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
@@ -85,7 +102,14 @@ if (!$has('users', 'reset_expires_at')) $pdo->exec('ALTER TABLE users ADD COLUMN
 
 $up = $pdo->prepare('UPDATE users SET email = ?, password_hash = COALESCE(?, password_hash) WHERE id = ?');
 $un = $pdo->prepare("UPDATE IGNORE users SET username = ? WHERE id = ? AND (username IS NULL OR username = '')");
+$add = $pdo->prepare("INSERT INTO users (name, email, role, is_active, password_hash, is_subscribed, unsubscribe_token) VALUES (?,?,'client',?,?,0,?)");
+$client = $pdo->prepare("INSERT IGNORE INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug = 'client'");
 foreach ($moves as $m) {
+    if ($m['id'] === null) {
+        $add->execute([$m['name'], $m['email'], $m['active'], $m['pw'], bin2hex(random_bytes(24))]);
+        $m['id'] = (int)$pdo->lastInsertId();
+        $client->execute([$m['id']]);
+    }
     $up->execute([$m['email'], $m['pw'], $m['id']]);
     $un->execute([$m['username'], $m['id']]); // the old username keeps working on the login page
 }
