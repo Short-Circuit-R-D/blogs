@@ -128,6 +128,9 @@ $pageRobots = 'noindex, nofollow';
 include __DIR__ . '/partials_header.php';
 ?>
 <div class="wrap section" style="border-top:none;">
+  <?php if (userCan($accId, 'admin.access')): ?>
+    <p><a class="btn" href="<?= e(appUrl('admin/dashboard.php')) ?>">Go to Dashboard</a></p>
+  <?php endif; ?>
   <div class="profile-shell">
 
     <!-- Profile hero header -->

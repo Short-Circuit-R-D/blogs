@@ -1908,7 +1908,7 @@ function scCsrfHeaders(extra) {
       if (replace) {
         state.blocks = importedBlocks;
         state.currentFile = null;
-        if (data.meta) state.importMeta = data.meta;
+        state.importMeta = data.meta || null;   // never keep the previous zip's title
       } else {
         state.blocks.push(...importedBlocks);
       }
