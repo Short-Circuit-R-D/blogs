@@ -61,7 +61,7 @@ include __DIR__ . '/partials_header.php';
         <td class="cell-muted" style="max-width:300px;"><?= e($c['description'] ?: '—') ?></td>
         <td><span class="views-cell"><?= adminIcon('articles', 13) ?> <?= (int)$c['article_count'] ?></span></td>
         <td><span class="views-cell"><?= adminIcon('topics', 13) ?> <?= (int)$c['topic_count'] ?></span></td>
-        <td><?= $c['is_active'] ? '<span class="status-pill status-pill-ok">Active</span>' : '<span class="status-pill status-pill-off">Off</span>' ?></td>
+        <td><?= adminStatusToggle('categories', (int)$c['id'], (bool)$c['is_active'], 'Active', 'Off') ?></td>
         <td class="row-actions">
           <?php if (can('categories.update') || can('categories.delete')): ?>
             <a href="category_edit.php?id=<?= (int)$c['id'] ?>" class="action-btn"><?= adminIcon('edit', 14) ?> Edit</a>

@@ -46,7 +46,7 @@ include __DIR__ . '/partials_header.php';
         <td data-order="<?= (int)($ev['view_count'] ?? 0) ?>">
           <span class="views-cell" title="Views"><?= adminIcon('eye', 14) ?> <?= number_format((int)($ev['view_count'] ?? 0)) ?></span>
         </td>
-        <td><?= $ev['is_published'] ? '<span class="status-pill status-pill-ok">Live</span>' : '<span class="status-pill status-pill-off">Hidden</span>' ?></td>
+        <td><?= adminStatusToggle('events', (int)$ev['id'], (bool)$ev['is_published'], 'Live', 'Hidden') ?></td>
         <td class="row-actions">
           <a href="event/<?= (int)$ev['id'] ?>" class="action-btn"><?= adminIcon('edit', 14) ?> Edit</a>
           <?php if (!empty($ev['is_published'])): ?>

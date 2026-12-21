@@ -34,7 +34,7 @@ include __DIR__ . '/partials_header.php';
         <td><code class="cell-code"><?= e($s['code']) ?></code></td>
         <td><strong><?= e($s['name']) ?></strong></td>
         <td><?= !empty($s['region']) ? '<span class="pill">' . e($s['region']) . '</span>' : '<span class="cell-muted">—</span>' ?></td>
-        <td><?= $s['is_published'] ? '<span class="status-pill status-pill-ok">Live</span>' : '<span class="status-pill status-pill-off">Hidden</span>' ?></td>
+        <td><?= adminStatusToggle('standards', (int)$s['id'], (bool)$s['is_published'], 'Live', 'Hidden') ?></td>
         <td class="row-actions">
           <a href="standard/<?= (int)$s['id'] ?>" class="action-btn"><?= adminIcon('edit', 14) ?> Edit</a>
           <?php if (!empty($s['official_url'])): ?>

@@ -55,3 +55,12 @@ function adminIcon(string $name, int $size = 16, string $class = ''): string
     $cls = 'admin-icon' . ($class !== '' ? ' ' . $class : '');
     return '<svg class="' . htmlspecialchars($cls, ENT_QUOTES, 'UTF-8') . '" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
+
+/** Clickable Live/Hidden (or Active/Off) switch; submits the shared form printed in partials_footer.php. */
+function adminStatusToggle(string $type, int $id, bool $on, string $onText = 'Live', string $offText = 'Hidden'): string
+{
+    $text = $on ? $onText : $offText;
+    if (!can($type . '.update')) return '<span class="status-pill status-pill-' . ($on ? 'ok' : 'off') . '">' . $text . '</span>';
+    return '<button type="submit" form="sc-toggle-form" name="key" value="' . $type . ':' . $id . '" class="pub-toggle-btn' . ($on ? ' is-live' : '') . '" title="Click to change">'
+        . '<span class="pub-switch" aria-hidden="true"></span><span>' . $text . '</span></button>';
+}

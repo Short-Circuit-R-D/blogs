@@ -75,10 +75,14 @@ include __DIR__ . '/partials_header.php';
           <td class="cell-muted" style="max-width:280px;"><?= e($t['keywords'] ?: '—') ?></td>
           <td><span class="views-cell"><?= adminIcon('articles', 13) ?> <?= (int)$t['article_count'] ?></span></td>
           <td><span class="views-cell"><?= adminIcon('users', 13) ?> <?= (int)$t['follower_count'] ?></span></td>
-          <td><?= $t['is_active'] ? '<span class="status-pill status-pill-ok">Active</span>' : '<span class="status-pill status-pill-off">Off</span>' ?></td>
+          <td><?= adminStatusToggle('tags', (int)$t['id'], (bool)$t['is_active'], 'Active', 'Off') ?></td>
           <td class="row-actions">
             <?php if (can('tags.update') || can('tags.delete')): ?>
               <a href="tag_edit.php?id=<?= (int)$t['id'] ?>" class="action-btn"><?= adminIcon('edit', 14) ?> Edit</a>
+            <?php endif; ?>
+            <?php if (can('tags.delete')): ?>
+              <button type="submit" form="sc-toggle-form" name="key" value="tags:<?= (int)$t['id'] ?>:delete" class="action-btn action-btn-icon action-btn-danger" title="Delete tag"
+                onclick="return confirm('Delete this tag? It is removed from <?= (int)$t['article_count'] ?> article(s).')"><?= adminIcon('trash', 14) ?></button>
             <?php endif; ?>
           </td>
         </tr>

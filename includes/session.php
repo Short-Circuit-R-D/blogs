@@ -36,6 +36,15 @@ function scSyncAdminSession(): void
         return;
     }
     try {
+        // Users + roles decide. Any active account with admin.access gets the dashboard.
+        if (userCan((int)$u['id'], 'admin.access')) {
+            $st = db()->prepare('SELECT legacy_admin_id FROM users WHERE id = ?');
+            $st->execute([(int)$u['id']]);
+            $_SESSION['admin'] = ['user_id' => (int)$u['id'], 'id' => (int)$st->fetchColumn(), 'username' => $u['email'],
+                'name' => $u['name'], 'email' => $u['email']];
+            return;
+        }
+        // Transition: old CMS Staff logins keep working until their real account gets a role.
         $cols = 'a.id, a.username, a.name, a.email';
         // Linked account first. An e-mail match counts only when the provider verified the address (OIDC).
         $st = db()->prepare("SELECT $cols FROM users u JOIN admin_users a ON a.id = u.legacy_admin_id WHERE u.id = ? AND a.is_active = 1");

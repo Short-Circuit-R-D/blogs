@@ -53,7 +53,7 @@ include __DIR__ . '/partials_header.php';
               ? '<span class="status-pill status-pill-plain">Industry tool</span>'
               : '<span class="status-pill status-pill-red">SC tool</span>' ?>
         </td>
-        <td><?= $t['is_published'] ? '<span class="status-pill status-pill-ok">Live</span>' : '<span class="status-pill status-pill-off">Hidden</span>' ?></td>
+        <td><?= adminStatusToggle('tools', (int)$t['id'], (bool)$t['is_published'], 'Live', 'Hidden') ?></td>
         <td class="row-actions">
           <a href="tool/<?= (int)$t['id'] ?>" class="action-btn"><?= adminIcon('edit', 14) ?> Edit</a>
           <?php if (!empty($t['url'])): ?>

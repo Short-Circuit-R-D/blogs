@@ -60,7 +60,6 @@ $__navGroups = [
         'label' => 'People & Access',
         'items' => [
             ['show' => can('users.view'), 'key' => 'users', 'href' => 'users', 'icon' => 'users', 'label' => 'Site Users', 'badge' => 0, 'title' => 'Public community accounts and subscribers'],
-            ['show' => can('users.view'), 'key' => 'admins', 'href' => 'admins', 'icon' => 'staff', 'label' => 'CMS Staff', 'badge' => 0, 'title' => 'Accounts that can sign in to this dashboard'],
             ['show' => can('roles.view'), 'key' => 'roles', 'href' => 'roles', 'icon' => 'roles', 'label' => 'Roles & Permissions', 'badge' => 0, 'title' => 'Configure role bundles and permissions'],
         ],
     ],

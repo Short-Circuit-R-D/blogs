@@ -1,3 +1,4 @@
+<form id="sc-toggle-form" method="post" action="status_toggle.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"></form>
   </main>
 </div>
 <div class="admin-toast" id="adminToast" role="status" aria-live="polite" hidden></div>
