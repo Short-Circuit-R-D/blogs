@@ -67,6 +67,7 @@ $__navGroups = [
         'label' => 'System',
         'items' => [
             ['show' => can('settings.view'), 'key' => 'settings', 'href' => 'settings', 'icon' => 'settings', 'label' => 'Settings', 'badge' => 0, 'title' => 'Site switches, taxonomy rules and review settings'],
+            ['show' => can('settings.view'), 'key' => 'embed', 'href' => 'embed', 'icon' => 'globe', 'label' => 'Embed & Feed', 'badge' => 0, 'title' => 'iframe and JSON links, allowed domains'],
         ],
     ],
 ];

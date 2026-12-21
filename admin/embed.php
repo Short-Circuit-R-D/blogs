@@ -60,7 +60,7 @@ function embedSnippet(string $src, string $origin): string
 }
 
 $pageTitle = 'Embed & Feed';
-$activeNav = 'settings';
+$activeNav = 'embed';
 include __DIR__ . '/partials_header.php';
 $box = 'width:100%;font-family:monospace;font-size:12px;';
 ?>
