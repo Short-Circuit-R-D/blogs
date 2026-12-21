@@ -57,6 +57,8 @@ $pageJsonLd = [
 $pageStyles = ['assets/css/community.css'];
 include __DIR__ . '/partials_header.php';
 
+require_once __DIR__ . '/partials_md_editor.php';
+
 /** One reply at any depth (flat list; indentation comes from depth). */
 $renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $locked, $draft): void {
     $id = (int)$r['id'];
@@ -73,7 +75,7 @@ $renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $lock
         <div>
           <div class="qa-reply-head">
             <strong><?= e($r['author_name']) ?></strong><?= qaTeamPill($r['author_role']) ?>
-            <?php if ($r['reply_to'] !== '' && (int)$r['depth'] > 1): ?><span class="to"><?= qaIcon('reply') ?> <?= e($r['reply_to']) ?></span><?php endif; ?>
+            <?php if ($r['reply_to'] !== '' && (int)$r['depth'] > 0): ?><span class="to"><?= qaIcon('reply') ?> <?= e($r['reply_to']) ?></span><?php endif; ?>
             <span><?= e(cqTimeAgo($r['created_at'])) ?><?= $r['edited_at'] ? ' · edited' : '' ?></span>
             <?php if ($hidden): ?><span class="qa-badge">Removed</span><?php endif; ?>
           </div>
@@ -84,13 +86,13 @@ $renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $lock
             <?php if ($canEdit): ?>
             <form class="qa-inline-form" method="post" action="community_action.php" data-qa-edit-form="<?= $id ?>" hidden>
               <?= qaHidden(['action' => 'edit', 'post_id' => $id]) ?>
-              <textarea class="qa-textarea" name="body" maxlength="<?= CQ_REPLY_MAX ?>" required><?= e((string)$r['body']) ?></textarea>
+              <?php scRenderMdEditor('body', (string)$r['body'], 'edit-post-' . $id, CQ_REPLY_MAX); ?>
               <div class="qa-form-row"><button class="qa-btn qa-btn-sm" type="submit">Save</button><button class="qa-btn qa-btn-sm qa-btn-quiet" type="button" data-qa-edit-cancel="<?= $id ?>">Cancel</button></div>
             </form>
             <?php endif; ?>
             <div class="qa-actions">
               <?php if (!$hidden) echo qaReactBar('post', $id, (int)$topic['id'], $meId); ?>
-              <?php if ($canAnswer && !$hidden): ?><button type="button" class="qa-link" data-qa-reply="<?= $id ?>"><?= qaIcon('reply') ?> Reply</button><?php endif; ?>
+              <?php if ($canAnswer && !$hidden): ?><button type="button" class="qa-link" data-qa-reply="<?= $id ?>" data-qa-name="<?= e($r['author_name']) ?>"><?= qaIcon('reply') ?> Reply</button><?php endif; ?>
               <?php if ($canEdit): ?><button type="button" class="qa-link" data-qa-edit="<?= $id ?>"><?= qaIcon('edit') ?> Edit</button><?php endif; ?>
               <?php if ($canRemove): ?><?= qaActionForm('hide', ['post_id' => $id], 'Delete', 'trash', 'qa-link danger', 'Remove this reply?') ?><?php endif; ?>
               <?php if ($hidden && $isMod): ?><?= qaActionForm('restore', ['post_id' => $id], 'Restore', 'restore') ?><?php endif; ?>
@@ -100,11 +102,6 @@ $renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $lock
         </div>
       </div>
       <?php if ($canAnswer && !$hidden): ?>
-      <form class="qa-inline-form" method="post" action="community_action.php" id="reply-form-<?= $id ?>" data-qa-reply-form<?= $openDraft ? '' : ' hidden' ?>>
-        <?= qaHidden(['action' => 'reply', 'topic_id' => (int)$topic['id'], 'parent_id' => $id]) ?>
-        <textarea class="qa-textarea" name="body" maxlength="<?= CQ_REPLY_MAX ?>" placeholder="Reply to <?= e($r['author_name']) ?>…" required><?= $openDraft ? e((string)$draft['body']) : '' ?></textarea>
-        <div class="qa-form-row"><button class="qa-btn qa-btn-sm" type="submit">Post reply</button><button class="qa-btn qa-btn-sm qa-btn-quiet" type="button" data-qa-reply-cancel="<?= $id ?>">Cancel</button><span class="qa-hint">Markdown works · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to post</span></div>
-      </form>
       <?php endif; ?>
     </div>
     <?php
@@ -186,8 +183,10 @@ $renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $lock
         <?php require_once __DIR__ . '/partials_md_editor.php'; ?>
         <div class="qa-card">
           <form method="post" action="community_action.php" novalidate>
-            <?= qaHidden(['action' => 'answer', 'topic_id' => (int)$topic['id']]) ?>
-            <?php scRenderMdEditor('body', ($draft && ($draft['kind'] ?? '') === 'answer') ? (string)$draft['body'] : '', 'answer-' . (int)$topic['id'] . '-u' . (int)$meId, CQ_ANSWER_MAX, 'Share your view, an experience or a link…'); ?>
+            <?php $replyTo = ($draft && ($draft['kind'] ?? '') === 'reply') ? (int)($draft['parent'] ?? 0) : 0; ?>
+            <?= qaHidden(['action' => $replyTo ? 'reply' : 'answer', 'topic_id' => (int)$topic['id'], 'parent_id' => $replyTo]) ?>
+            <p class="qa-replying" data-qa-replying<?= $replyTo ? '' : ' hidden' ?>><span>Replying to <strong data-qa-replying-name><?= $replyTo ? 'comment #' . $replyTo : '' ?></strong></span> <button type="button" class="qa-link" data-qa-reply-cancel>Cancel</button></p>
+            <?php scRenderMdEditor('body', $draft ? (string)$draft['body'] : '', 'answer-' . (int)$topic['id'] . '-u' . (int)$meId, CQ_ANSWER_MAX, 'Share your view, an experience or a link…'); ?>
             <div class="qa-form-row" style="margin-top:var(--space-md);">
               <button type="submit" class="qa-btn">Post reply</button>
               <span class="qa-hint">Be respectful and keep it relevant to lighting.</span>

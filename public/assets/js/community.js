@@ -38,20 +38,24 @@
   /* ---------- reply + edit toggles ---------- */
   function show(el, on) { if (!el) return; if (on) el.removeAttribute('hidden'); else el.setAttribute('hidden', ''); }
 
+  function setReplyTarget(id, name) {
+    var form = $('#your-answer form'); if (!form) return;
+    $('input[name="action"]', form).value = id ? 'reply' : 'answer';
+    $('input[name="parent_id"]', form).value = id || 0;
+    $('[data-qa-replying-name]', form).textContent = name || '';
+    show($('[data-qa-replying]', form), !!id);
+  }
+
   document.addEventListener('click', function (ev) {
     var t;
+    /* Every reply is written in the one editor under the thread. */
     if ((t = ev.target.closest('[data-qa-reply]'))) {
-      var f = document.getElementById('reply-form-' + t.getAttribute('data-qa-reply'));
-      if (!f) return;
-      var open = f.hasAttribute('hidden');
-      show(f, open);
-      if (open) { var ta = $('textarea', f); if (ta) { ta.focus(); } }
+      setReplyTarget(t.getAttribute('data-qa-reply'), t.getAttribute('data-qa-name'));
+      var box = $('#your-answer textarea');
+      if (box) { $('#your-answer').scrollIntoView({ behavior: 'smooth' }); box.focus({ preventScroll: true }); }
       return;
     }
-    if ((t = ev.target.closest('[data-qa-reply-cancel]'))) {
-      show(document.getElementById('reply-form-' + t.getAttribute('data-qa-reply-cancel')), false);
-      return;
-    }
+    if (ev.target.closest('[data-qa-reply-cancel]')) { setReplyTarget('', ''); return; }
     if ((t = ev.target.closest('[data-qa-edit]'))) {
       var id = t.getAttribute('data-qa-edit');
       show($('[data-qa-edit-form="' + id + '"]'), true);
@@ -97,9 +101,4 @@
     $$('form').forEach(function (f) { f.__sent = false; $$('button[type="submit"]', f).forEach(function (b) { b.disabled = false; }); });
   });
 
-  /* a reply form that came back with an error stays open */
-  if (location.hash && /^#post-\d+$/.test(location.hash)) {
-    var f = document.getElementById('reply-form-' + location.hash.slice(6));
-    if (f && $('textarea', f) && $('textarea', f).value.trim() !== '') show(f, true);
-  }
 })();

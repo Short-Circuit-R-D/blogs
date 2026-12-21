@@ -211,10 +211,6 @@ button.qa-accept:hover{border-color:var(--sc-red);color:var(--sc-red);}
 .qa-reply{position:relative;scroll-margin-top:96px;}
 .qa-reply-main{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid transparent;margin:2px 0;transition:box-shadow .25s ease,border-color .25s ease,background .15s ease;}
 .qa-reply-main:hover{background:var(--sc-surface);}
-.qa-reply.d2{margin-left:22px;}
-.qa-reply.d3{margin-left:44px;}
-.qa-reply.d2::before,.qa-reply.d3::before{content:"";position:absolute;left:-10px;top:0;bottom:0;width:2px;background:var(--sc-border);border-radius:2px;}
-.qa-reply.d3::before{left:-10px;}
 .qa-reply-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:var(--text-xs);color:var(--sc-text-muted);margin-bottom:2px;}
 .qa-reply-head strong{color:var(--sc-text);font-weight:600;font-size:var(--text-sm);}
 .qa-reply-head .to{display:inline-flex;align-items:center;gap:4px;}
@@ -301,3 +297,7 @@ body.dark .qa-sort a.active{background:var(--sc-red);border-color:var(--sc-red);
 
 /* The post has no vote column any more: one full-width column. */
 .qa-wrap .qa-post.qa-question{grid-template-columns:minmax(0,1fr);}
+
+/* All replies start on the same line; the "reply to" name shows who is being answered. */
+.qa-replying{display:flex;gap:12px;align-items:center;margin:0 0 8px;font-size:var(--text-sm);}
+.qa-replying[hidden]{display:none;}
