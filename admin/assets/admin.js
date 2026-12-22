@@ -94,7 +94,7 @@ function initCopyButtons() {
       document.execCommand('copy');
       ta.remove();
     }
-    showAdminToast('UUID copied to clipboard.');
+    showAdminToast('Copied to clipboard.');
   });
 }
 

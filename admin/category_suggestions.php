@@ -5,12 +5,28 @@ requireLogin();
 requireCan('categories.review_suggestions');
 
 $me = (int)currentUserId();
-$notice = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();
-    $r = suggestionDecide($me, (int)($_POST['id'] ?? 0), (string)($_POST['decision'] ?? ''), (string)($_POST['note'] ?? ''));
-    if ($r['ok']) $notice = 'Done.'; else $error = $r['error'];
+    $id = (int)($_POST['id'] ?? 0);
+    $d  = (string)($_POST['decision'] ?? '');
+    $r  = match ($d) {
+        'revoke' => suggestionRevoke($me, $id),
+        'delete' => suggestionDelete($me, $id),
+        default  => suggestionDecide($me, $id, $d),
+    };
+    $done = ['accept' => 'Accepted: the category is now on the article.', 'reject' => 'Suggestion rejected.',
+             'revoke' => 'Rejected: the category was removed from the article.', 'delete' => 'Suggestion deleted.'];
+    $_SESSION['admin_flash'] = [$r['ok'], $r['ok'] ? ($done[$d] ?? 'Done.') : $r['error']];
+    redirect('category_suggestions.php'); // refresh never repeats the action
 }
+[$ok, $msg] = $_SESSION['admin_flash'] ?? [true, null];
+unset($_SESSION['admin_flash']);
+$notice = $ok ? $msg : null; $error = $ok ? null : $msg;
+$btn = function (int $id, string $d, string $label, string $class, string $confirm = ''): string {
+    return '<form method="post"' . ($confirm ? ' onsubmit="return confirm(\'' . $confirm . '\')"' : '') . '>'
+        . '<input type="hidden" name="csrf" value="' . e(csrfToken()) . '"><input type="hidden" name="id" value="' . $id . '">'
+        . '<button class="action-btn ' . $class . '" name="decision" value="' . $d . '">' . $label . '</button></form>';
+};
 $base = 'SELECT s.*, a.title AS article_title, a.slug AS article_slug, u.name AS by_name, c.name AS cat_name
          FROM category_suggestions s JOIN articles a ON a.id = s.article_id
          LEFT JOIN users u ON u.id = s.suggested_by LEFT JOIN categories c ON c.id = s.category_id ';
@@ -58,7 +74,7 @@ include __DIR__ . '/partials_header.php';
             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
             <input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
             <input type="hidden" name="decision" value="reject">
-            <button class="action-btn action-btn-danger" type="submit"><?= adminIcon('x', 14) ?> Ignore</button>
+            <button class="action-btn action-btn-danger" type="submit"><?= adminIcon('x', 14) ?> Reject</button>
           </form>
         </td>
       </tr>
@@ -74,14 +90,18 @@ include __DIR__ . '/partials_header.php';
 </div>
 <div class="table-card">
   <table class="admin-table">
-    <thead><tr><th>Article</th><th>Suggestion</th><th>Result</th><th>When</th></tr></thead>
+    <thead><tr><th>Article</th><th>Suggestion</th><th>Result</th><th>When</th><th>Actions</th></tr></thead>
     <tbody>
     <?php foreach ($recent as $s): ?>
       <tr>
         <td><strong><?= e($s['article_title']) ?></strong></td>
         <td><?= $s['cat_name'] ? e($s['cat_name']) : e((string)$s['new_name']) ?></td>
-        <td><?= $s['status'] === 'accepted' ? '<span class="status-pill status-pill-ok">Accepted</span>' : '<span class="status-pill status-pill-off">Ignored</span>' ?></td>
+        <td><?= $s['status'] === 'accepted' ? '<span class="status-pill status-pill-ok">Accepted</span>' : '<span class="status-pill status-pill-off">Rejected</span>' ?></td>
         <td class="cell-muted"><?= e((string)$s['decided_at']) ?></td>
+        <td class="row-actions">
+          <?= $s['status'] === 'accepted' ? $btn((int)$s['id'], 'revoke', 'Reject', 'action-btn-danger', 'Remove this category from the article?') : '' ?>
+          <?= $btn((int)$s['id'], 'delete', 'Delete', '', 'Delete this record? The article keeps its categories.') ?>
+        </td>
       </tr>
     <?php endforeach; ?>
     </tbody>

@@ -44,6 +44,11 @@ $css  = appRootBase() . '/public/assets/css/';
   .embed-card { display:block; border:1px solid #ddd; border-radius:10px; overflow:hidden; color:inherit; text-decoration:none; }
   .embed-card img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; }
   .embed-card div { padding:12px; }
+  .embed-card { border-radius:12px; transition:border-color .15s; }
+  .embed-card:hover, .embed-card:focus-visible { border-color:#eb1b26; }
+  .embed-card strong { display:block; line-height:1.35; }
+  .embed-card p { margin:6px 0 0; font-size:14px; opacity:.75; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .embed-nav a { display:inline-block; padding:8px 14px; border:1px solid #ddd; border-radius:8px; color:inherit; text-decoration:none; }
   .embed-nav { display:flex; justify-content:space-between; gap:12px; margin:16px 0 0; }
 </style>
 </head>

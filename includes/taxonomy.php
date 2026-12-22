@@ -429,6 +429,8 @@ function suggestionDecide(int $actorId, int $suggestionId, string $decision, ?st
     if ($decision === 'accept') {
         $catId = (int)($s['category_id'] ?? 0);
         if (!$catId) {
+            // a limited reviewer could create the category and then fail to assign it
+            if (!rbacIsSuper($actorId) && reviewerScopeIds($actorId)) return rbacResult(false, 'Your account is limited to certain categories, so it cannot accept a new one.');
             $r = categoryCreate($actorId, (string)$s['new_name']);
             if (!$r['ok']) {
                 $existing = db()->prepare('SELECT id FROM categories WHERE name = ?');
@@ -455,6 +457,37 @@ function suggestionDecide(int $actorId, int $suggestionId, string $decision, ?st
     }
     db()->prepare('UPDATE category_suggestions SET status = ?, decided_by = ?, decided_at = NOW(), decision_note = ? WHERE id = ?')
         ->execute([$new, $actorId, $note !== null ? mb_substr(trim($note), 0, 300) : null, $suggestionId]);
+    return rbacResult(true);
+}
+
+/** Reject a suggestion that was already accepted: the category comes off the article (the category itself stays). */
+function suggestionRevoke(int $actorId, int $suggestionId): array
+{
+    if (!userCan($actorId, 'categories.review_suggestions')) return rbacResult(false, 'You do not have permission to review category suggestions.');
+    $st = db()->prepare("SELECT * FROM category_suggestions WHERE id = ? AND status = 'accepted'");
+    $st->execute([$suggestionId]);
+    $s = $st->fetch();
+    if (!$s) return rbacResult(false, 'That suggestion is not accepted.');
+    $catId = (int)($s['category_id'] ?? 0);
+    if (!$catId) {
+        $q = db()->prepare('SELECT id FROM categories WHERE name = ?');
+        $q->execute([(string)$s['new_name']]);
+        $catId = (int)$q->fetchColumn();
+    }
+    $have = array_map(fn($c) => (int)$c['id'], taxArticleCategories((int)$s['article_id']));
+    if (in_array($catId, $have, true)) {
+        $r = articleSetCategories($actorId, (int)$s['article_id'], array_values(array_diff($have, [$catId])));
+        if (!$r['ok']) return $r;
+    }
+    db()->prepare("UPDATE category_suggestions SET status = 'rejected', decided_by = ?, decided_at = NOW() WHERE id = ?")->execute([$actorId, $suggestionId]);
+    return rbacResult(true);
+}
+
+/** Remove a handled suggestion from the list. Articles and categories are not touched. */
+function suggestionDelete(int $actorId, int $suggestionId): array
+{
+    if (!userCan($actorId, 'categories.review_suggestions')) return rbacResult(false, 'You do not have permission to review category suggestions.');
+    db()->prepare("DELETE FROM category_suggestions WHERE id = ? AND status <> 'pending'")->execute([$suggestionId]);
     return rbacResult(true);
 }
 

@@ -50,10 +50,11 @@ function apiRenderSwaggerUi(): void
   <style>
     html { box-sizing: border-box; overflow-y: scroll; }
     *, *:before, *:after { box-sizing: inherit; }
-    body { margin: 0; background: #fafafa; }
+    body { margin: 0; background: #fff; }
     .sc-docs-bar {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-      padding: 12px 20px; background: #111; color: #f4f1ea;
+      padding: 12px 20px; background: #111; color: #fff;
+      position: sticky; top: 0; z-index: 10; border-bottom: 3px solid #eb1b26;
       font-family: system-ui, sans-serif; font-size: 14px;
     }
     .sc-docs-bar img { height: 28px; width: auto; }
@@ -70,7 +71,7 @@ function apiRenderSwaggerUi(): void
     }
     .sc-token button {
       padding: 8px 14px; border: 0; border-radius: 6px; cursor: pointer;
-      background: #c9a227; color: #111; font-weight: 600; font: inherit;
+      background: #eb1b26; color: #fff; font-weight: 600; font: inherit;
     }
     .sc-token button:hover { filter: brightness(1.08); }
     .sc-token .sc-status { font-size: 12px; min-width: 9em; }
@@ -80,6 +81,10 @@ function apiRenderSwaggerUi(): void
     .swagger-ui .topbar { display: none; }
     .swagger-ui .info { margin: 24px 0 10px; }
     .swagger-ui .scheme-container { display: none; }
+    .swagger-ui .wrapper { max-width: 1100px; }
+    .swagger-ui .opblock { border-radius: 10px; box-shadow: none; }
+    .swagger-ui .opblock-tag { font-size: 18px; }
+    .swagger-ui .filter .operation-filter-input { border-radius: 8px; border-width: 1px; }
   </style>
 </head>
 <body>

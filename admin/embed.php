@@ -71,37 +71,53 @@ $box = 'width:100%;font-family:monospace;font-size:12px;';
   <input readonly value="<?= e($newSecret) ?>" style="<?= $box ?>" onclick="this.select()"></div>
 <?php endif; ?>
 
+<style>
+.em{display:grid;gap:14px;max-width:860px}.em .settings-card{margin:0}
+.em-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.em-row h3{margin:0;margin-right:auto}
+.em-row input{flex:1;min-width:200px;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:6px}
+.em pre{margin:8px 0;padding:12px;background:#141414;color:#eee;border-radius:8px;overflow:auto;max-height:190px;font-size:12px;direction:ltr}
+.em summary{cursor:pointer;margin:10px 0;font-weight:600}
+</style>
+<div class="em">
 <section class="settings-card">
-  <p><strong>iframe</strong>: <code><?= e($embedUrl) ?>?key=…</code> (<?= $embedOn ? 'on' : 'off' ?>)</p>
-  <p><strong>JSON</strong>: <code><?= e($feedUrl) ?></code> (<?= $feedOn ? 'on' : 'off' ?>)</p>
-  <p class="hint">Switch them on in <a href="settings.php">Settings → API</a>.</p>
+  <?php foreach ([['Embedded page', $embedUrl . '?key=…', $embedOn], ['JSON feed', $feedUrl, $feedOn]] as [$label, $url, $on]): ?>
+  <p class="em-row"><strong><?= $label ?></strong> <code><?= e($url) ?></code> <span class="status-pill <?= $on ? 'status-pill-ok' : 'status-pill-off' ?>"><?= $on ? 'On' : 'Off' ?></span></p>
+  <?php endforeach; ?>
 </section>
 
 <?php if ($canEdit): ?>
-<form method="post" class="settings-card">
-  <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
-  <input type="hidden" name="action" value="add">
-  <label class="setting-item-label">Allow a domain <input name="domain" placeholder="example.com" required></label>
-  <button class="btn-primary" type="submit">Add</button>
+<form method="post" class="settings-card em-row">
+  <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="action" value="add">
+  <input name="domain" placeholder="example.com or *.example.com" aria-label="Domain to allow" required>
+  <button class="btn-primary" type="submit">Allow domain</button>
 </form>
 <?php endif; ?>
 
-<?php foreach ($clients as $c): $src = $embedUrl . '?key=' . $c['client_key']; ?>
+<?php if (!$clients): ?><div class="empty-state"><strong>No domains yet</strong><span>Allow a domain to get its embed code.</span></div><?php endif; ?>
+
+<?php foreach ($clients as $c):
+  $code = embedSnippet($embedUrl . '?key=' . $c['client_key'], $origin);
+  $curl = "curl -H \"Authorization: Bearer YOUR_SECRET\" {$feedUrl}\ncurl -H \"Authorization: Bearer YOUR_SECRET\" \"{$feedUrl}?slug=ARTICLE_SLUG\""; ?>
 <section class="settings-card">
-  <h3><?= e($c['domain']) ?> <span class="hint"><?= $c['is_active'] ? 'active' : 'disabled' ?></span></h3>
-  <label class="setting-item-label">iframe code
-    <textarea readonly rows="9" style="<?= $box ?>" onclick="this.select()"><?= e(embedSnippet($src, $origin)) ?></textarea></label>
-  <label class="setting-item-label">JSON (from their server, with this domain's secret)
-    <textarea readonly rows="3" style="<?= $box ?>" onclick="this.select()"><?= e("curl -H \"Authorization: Bearer YOUR_SECRET\" {$feedUrl}\ncurl -H \"Authorization: Bearer YOUR_SECRET\" \"{$feedUrl}?slug=ARTICLE_SLUG\"") ?></textarea></label>
-  <?php if ($canEdit): ?>
-  <form method="post" style="display:flex;gap:8px;">
-    <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
-    <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
-    <button name="action" value="secret" onclick="return confirm('The old secret stops working. Continue?')">New secret</button>
-    <button name="action" value="toggle"><?= $c['is_active'] ? 'Disable' : 'Enable' ?></button>
-    <button name="action" value="delete" onclick="return confirm('Delete this domain?')">Delete</button>
-  </form>
-  <?php endif; ?>
+  <div class="em-row">
+    <h3><?= e($c['domain']) ?></h3>
+    <span class="status-pill <?= $c['is_active'] ? 'status-pill-ok' : 'status-pill-off' ?>"><?= $c['is_active'] ? 'Active' : 'Disabled' ?></span>
+    <?php if ($canEdit): ?>
+    <form method="post" class="em-row">
+      <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+      <button class="action-btn" name="action" value="secret" onclick="return confirm('The old secret stops working. Continue?')">New secret</button>
+      <button class="action-btn" name="action" value="toggle"><?= $c['is_active'] ? 'Disable' : 'Enable' ?></button>
+      <button class="action-btn action-btn-danger" name="action" value="delete" onclick="return confirm('Delete this domain?')">Delete</button>
+    </form>
+    <?php endif; ?>
+  </div>
+  <?php foreach (['iframe code' => $code, 'JSON request (server side)' => $curl] as $label => $text): ?>
+  <details<?= $label === 'iframe code' ? ' open' : '' ?>><summary><?= $label ?></summary>
+    <pre><?= e($text) ?></pre>
+    <button type="button" class="action-btn" data-copy="<?= e($text) ?>">Copy</button>
+  </details>
+  <?php endforeach; ?>
 </section>
 <?php endforeach; ?>
+</div>
 <?php include __DIR__ . '/partials_footer.php'; ?>
