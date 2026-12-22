@@ -1,7 +1,8 @@
 /* In-diagram flowchart editor for ```mermaid blocks: type inside the shapes, connect and delete on the canvas. */
 window.SCFlow = (function () {
   'use strict';
-  var SHAPES = { box: ['▭ Box', '[', ']'], round: ['▢ Rounded', '(', ')'], circle: ['○ Circle', '((', '))'], diamond: ['◇ Decision', '{', '}'], pill: ['⬭ Start / end', '([', '])'] };
+  var SHAPES = { box: ['▭ Box', '[', ']'], round: ['▢ Rounded', '(', ')'], circle: ['○ Circle', '((', '))'], diamond: ['◇ Decision', '{', '}'], pill: ['⬭ Start / end', '([', '])'],
+    db: ['⛁ Database', '[(', ')]'], sub: ['‖ Subroutine', '[[', ']]'], hex: ['⬡ Hexagon', '{{', '}}'] };
   var lib, seq = 0;
 
   function mermaidLib() {
@@ -16,26 +17,70 @@ window.SCFlow = (function () {
   function unq(t) { return t.replace(/#quot;/g, '"').replace(/<br\s*\/?>/g, '\n').trim(); }
   function q(t) { return '"' + (String(t).replace(/"/g, '#quot;').replace(/\n/g, '<br/>') || ' ') + '"'; }
 
+  var ORDER = ['circle', 'pill', 'sub', 'db', 'hex', 'round', 'box', 'diamond']; // two-character openers first
+
   function parse(src) {
     var lines = src.split('\n').map(function (l) { return l.trim(); }).filter(Boolean), m;
-    if (!lines.length) return { dir: 'TD', nodes: [{ id: 'N1', shape: 'pill', text: 'Start' }, { id: 'N2', shape: 'diamond', text: 'Question?' }], edges: [{ from: 'N1', to: 'N2', label: '' }] };
-    if (!(m = lines[0].match(/^(?:flowchart|graph) (TD|LR)$/))) return null;
-    var g = { dir: m[1], nodes: [], edges: [] };
-    for (var i = 1; i < lines.length; i++) {
-      if ((m = lines[i].match(/^(\w+)(\(\(|\(\[|\(|\[|\{)"(.*)"(\)\)|\]\)|\)|\]|\})$/))) {
-        var shape = Object.keys(SHAPES).filter(function (k) { return SHAPES[k][1] === m[2] && SHAPES[k][2] === m[4]; })[0];
-        if (!shape) return null;
-        g.nodes.push({ id: m[1], shape: shape, text: unq(m[3]) });
-      } else if ((m = lines[i].match(/^(\w+) --> (?:\|"(.*)"\| )?(\w+)$/))) {
-        g.edges.push({ from: m[1], to: m[3], label: unq(m[2] || '') });
-      } else return null; // hand-written syntax: edit as text so nothing is lost
+    if (!lines.length) return { dir: 'TD', head: [], extra: [], nodes: [{ id: 'N1', shape: 'pill', text: 'Start' }, { id: 'N2', shape: 'diamond', text: 'Question?' }], edges: [{ from: 'N1', to: 'N2', label: '', arrow: '-->' }] };
+    var g = { dir: '', head: [], extra: [], nodes: [], edges: [] }, byId = Object.create(null), rest;
+    while (lines.length && /^%%/.test(lines[0])) g.head.push(lines.shift());
+    if (!(m = (lines.shift() || '').match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL|BT)\s*;?$/))) return null;
+    g.dir = m[1];
+
+    function take(re) { var x = rest.match(re); if (x) rest = rest.slice(x[0].length); return x; }
+    function readNode() {
+      var x = take(/^\s*(\w+)/);
+      if (!x) return null;
+      var id = x[1], n = byId[id];
+      if (!n) { n = byId[id] = { id: id, shape: 'box', text: id }; g.nodes.push(n); }
+      for (var i = 0; i < ORDER.length; i++) {
+        var s = SHAPES[ORDER[i]];
+        if (rest.indexOf(s[1]) !== 0) continue;
+        var body = rest.slice(s[1].length), quoted = body.charAt(0) === '"';
+        var end = quoted ? body.indexOf('"' + s[2], 1) : body.indexOf(s[2]);
+        if (end < 0) return null;
+        var text = body.slice(quoted ? 1 : 0, end);
+        if (!quoted && /[\[\](){}"]/.test(text)) return null;
+        n.shape = ORDER[i]; n.text = unq(text);
+        rest = body.slice(end + s[2].length + (quoted ? 1 : 0));
+        break;
+      }
+      if ((x = take(/^:::(\w+)/))) n.cls = x[1];
+      return id;
+    }
+    function readGroup() {
+      var ids = [];
+      do { var id = readNode(); if (!id) return null; ids.push(id); } while (take(/^\s*&/));
+      return ids;
+    }
+    function readLink() {
+      var x;
+      if ((x = take(/^\s*--\s+(.+?)\s+(-->|---)/))) return { arrow: x[2], label: x[1] };
+      if ((x = take(/^\s*-\.\s+(.+?)\s+\.->/))) return { arrow: '-.->', label: x[1] };
+      if ((x = take(/^\s*==\s+(.+?)\s+==>/))) return { arrow: '==>', label: x[1] };
+      if ((x = take(/^\s*(<-->|-->|---|-\.->|-\.-|==>|===|--o|--x)(?:\s*\|([^|]*)\|)?/))) return { arrow: x[1], label: x[2] || '' };
+      return null;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      if (/^(%%|(classDef|class|style|linkStyle|click)\s)/.test(lines[i])) { g.extra.push(lines[i]); continue; }
+      rest = lines[i].replace(/;$/, '');
+      var from = readGroup();
+      if (!from) return null;
+      while (rest.trim()) {
+        var link = readLink(), to = link && readGroup();
+        if (!to) return null; // subgraphs and other advanced syntax stay as text
+        var label = unq(link.label.trim().replace(/^"(.*)"$/, '$1'));
+        from.forEach(function (f) { to.forEach(function (t) { g.edges.push({ from: f, to: t, label: label, arrow: link.arrow }); }); });
+        from = to;
+      }
     }
     return g;
   }
   function write(g) {
-    return ['flowchart ' + g.dir].concat(
-      g.nodes.map(function (n) { return '  ' + n.id + SHAPES[n.shape][1] + q(n.text) + SHAPES[n.shape][2]; }),
-      g.edges.map(function (e) { return '  ' + e.from + ' --> ' + (e.label ? '|' + q(e.label) + '| ' : '') + e.to; })).join('\n');
+    return g.head.concat(['flowchart ' + g.dir],
+      g.nodes.map(function (n) { return '  ' + n.id + SHAPES[n.shape][1] + q(n.text) + SHAPES[n.shape][2] + (n.cls ? ':::' + n.cls : ''); }),
+      g.edges.map(function (e) { return '  ' + e.from + ' ' + (e.arrow || '-->') + (e.label ? '|' + q(e.label) + '|' : '') + ' ' + e.to; }),
+      g.extra.map(function (l) { return '  ' + l; })).join('\n');
   }
   function el(tag, props, kids) {
     var n = Object.assign(document.createElement(tag), props || {});
@@ -205,8 +250,8 @@ window.SCFlow = (function () {
     view.onkeydown = function (ev) { if (ev.key === 'Escape') close(); };
     view.onclick = function (ev) { if (ev.target !== edit && !bar.contains(ev.target)) close(); };
 
-    var dir = button('', function () { save(); g.dir = g.dir === 'TD' ? 'LR' : 'TD'; label(); close(); changed(); render(); });
-    function label() { dir.textContent = g.dir === 'TD' ? '↓ Top to bottom' : '→ Left to right'; }
+    var dir = button('', function () { save(); g.dir = /LR|RL/.test(g.dir) ? 'TD' : 'LR'; label(); close(); changed(); render(); });
+    function label() { dir.textContent = /LR|RL/.test(g.dir) ? '→ Left to right' : '↓ Top to bottom'; }
     label();
     view.append(stage, edit, bar);
     box.append(el('div', { className: 'scf-top' }, [button('+ Shape', function () { addAfter(null); }), dir,
