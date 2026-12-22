@@ -45,8 +45,41 @@ function oidcParseRoleMap(string $raw): array
     return $map;
 }
 
+/** Which provider the helpers below talk to: 'sc' (default) or 'google'. */
+function oidcProvider(?string $set = null): string
+{
+    static $p = 'sc';
+    if ($set !== null) $p = $set;
+    return $p;
+}
+
+/** Google sign-in: off unless GOOGLE_LOGIN_ENABLED=1 and both keys are set. */
+function googleEnabled(): bool
+{
+    return oidcSetting('GOOGLE_LOGIN_ENABLED', '0') === '1'
+        && oidcSetting('GOOGLE_CLIENT_ID') !== '' && oidcSetting('GOOGLE_CLIENT_SECRET') !== '';
+}
+
+function googleConfig(): array
+{
+    return [
+        'issuer'        => 'https://accounts.google.com',
+        'client_id'     => oidcSetting('GOOGLE_CLIENT_ID'),
+        'client_secret' => oidcSetting('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri'  => oidcSetting('GOOGLE_REDIRECT_URI') ?: publicSiteUrl('google_callback'),
+        'scopes'        => ['openid', 'email', 'profile'],
+        'token_auth'    => 'post',
+        'algs'          => ['RS256'],
+        'auto_create'   => oidcSetting('GOOGLE_AUTO_CREATE', '1') !== '0',
+        'domains'       => array_map('strtolower', oidcList(oidcSetting('GOOGLE_ALLOWED_EMAIL_DOMAINS'))),
+        'ca_bundle'     => oidcSetting('OIDC_CA_BUNDLE'),
+        'override'      => array_fill_keys(['authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'jwks_uri', 'end_session_endpoint'], ''),
+    ];
+}
+
 function oidcConfig(): array
 {
+    if (oidcProvider() === 'google') return googleConfig();
     $scopes = oidcList(oidcSetting('OIDC_SCOPES', 'openid email idp_roles'));
     if (!in_array('openid', $scopes, true)) array_unshift($scopes, 'openid');
     return [
@@ -306,7 +339,9 @@ function oidcValidateIdToken(string $jwt, array $cfg, string $nonce, array $opts
     $c = $parts['payload'];
     $now = (int)($opts['now'] ?? time());
     $leeway = 60;
-    if (rtrim((string)($c['iss'] ?? ''), '/') !== rtrim($cfg['issuer'], '/')) return $fail('The sign-in token comes from a different provider.');
+    $iss = rtrim((string)($c['iss'] ?? ''), '/');
+    if ($iss === 'accounts.google.com') $iss = 'https://accounts.google.com';   // Google may omit the scheme
+    if ($iss !== rtrim($cfg['issuer'], '/')) return $fail('The sign-in token comes from a different provider.');
     $aud = $c['aud'] ?? null;
     $audList = is_array($aud) ? $aud : [$aud];
     if (!in_array($cfg['client_id'], $audList, true)) return $fail('The sign-in token was issued for a different application.');
