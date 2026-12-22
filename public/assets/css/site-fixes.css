@@ -438,3 +438,10 @@ body.dark .home-eyebrow-pill{background:rgba(235,27,38,.16);border-color:rgba(23
   .home-dark-band{padding:46px 0;}
   .home-cta-band{padding:30px 22px;}
 }
+
+/* Show images in the same shape they are cropped to: card 1600x1000, article cover 1920x480. */
+.article-card .card-banner{flex:0 0 auto;width:100%;height:auto;aspect-ratio:16/10;}
+/* On narrow screens min-height wins (the title has to fit), so the cover's sides are trimmed there. */
+.article-hero-cover{height:auto;aspect-ratio:4/1;min-height:300px;display:flex;flex-direction:column;}
+.article-hero-cover .article-hero-overlay{flex:1;}
+@media (max-width:700px){.article-hero-cover{height:auto;min-height:240px;}}

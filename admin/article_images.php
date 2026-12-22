@@ -43,13 +43,13 @@ include __DIR__ . '/partials_header.php';
       <label>Main image <span class="hint">(used on the main Articles page)</span>
         <input type="file" name="main_image" data-crop="1600x1000" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml">
       </label>
-      <?php if (!empty($article['image_url'])): ?><img class="cover-preview" src="<?= e(mediaSrc($article['image_url'])) ?>" alt="Current main image"><?php endif; ?>
+      <?php if (!empty($article['image_url'])): ?><img class="cover-preview" src="<?= e(mediaSrc($article['image_url'])) ?>" alt="Current main image" style="width:100%;max-width:420px;height:auto;aspect-ratio:16/10"><?php endif; ?>
     </section>
     <section class="cover-editor">
       <label>Article cover <span class="hint">(used at the top of the article page)</span>
-        <input type="file" name="article_cover" data-crop="1600x500" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml">
+        <input type="file" name="article_cover" data-crop="1920x480" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml">
       </label>
-      <?php if (!empty($article['article_cover_url'])): ?><img class="cover-preview" src="<?= e(mediaSrc($article['article_cover_url'])) ?>" alt="Current article cover"><?php endif; ?>
+      <?php if (!empty($article['article_cover_url'])): ?><img class="cover-preview" src="<?= e(mediaSrc($article['article_cover_url'])) ?>" alt="Current article cover" style="width:100%;max-width:420px;height:auto;aspect-ratio:4/1"><?php endif; ?>
     </section>
   </div>
   <div class="form-actions"><a href="articles" class="btn-secondary">Back</a><button type="submit" class="btn-primary">Upload images</button></div>
