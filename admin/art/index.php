@@ -78,6 +78,7 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
       <div class="sc-palette-item" data-type="paragraph"><span class="sc-icon">¶</span>Paragraph</div>
       <div class="sc-palette-item" data-type="quote"><span class="sc-icon">"</span>Quote</div>
       <div class="sc-palette-item" data-type="code"><span class="sc-icon">&lt;/&gt;</span>Code block</div>
+      <div class="sc-palette-item" data-type="mermaid"><span class="sc-icon">◇</span>Diagram</div>
       <div class="sc-palette-item" data-type="list"><span class="sc-icon">•</span>List</div>
       <div class="sc-palette-item" data-type="image"><span class="sc-icon">▧</span>Image</div>
       <div class="sc-palette-item" data-type="table"><span class="sc-icon">▦</span>Table</div>
@@ -110,6 +111,7 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
 <script src="assets/js/jszip.min.js" defer></script>
 <script src="../../public/assets/js/sc-rich.js?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/js/sc-rich.js') ?>" defer></script>
 <script src="../../public/assets/js/sc-md-editor.js?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/js/sc-md-editor.js') ?>" defer></script>
+<script src="assets/js/mermaid-builder.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/mermaid-builder.js') ?>" defer></script>
 <script src="assets/js/editor.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/editor.js') ?>" defer></script>
 <script>window.SC_UPLOADS_BASE = '../../uploads/articles/'; window.SC_ARTICLE_ID = <?= $editorArticle ? (int)$editorArticle['id'] : 'null' ?>; window.SC_ARTICLE_FILE = <?= json_encode($editorArticle ? ($editorArticle['markdown_path'] ? basename($editorArticle['markdown_path']) : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '.md')) : null) ?>;</script>
 </body>

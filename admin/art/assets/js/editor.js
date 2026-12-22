@@ -83,6 +83,7 @@ function scCsrfHeaders(extra) {
       case 'h3': return { ...base, text: '' };
       case 'paragraph': return { ...base, text: '' };
       case 'quote': return { ...base, text: '' };
+      case 'mermaid': return { ...base, type: 'code', code: '', lang: 'mermaid' };
       case 'code': return { ...base, code: '', lang: '' };
       case 'list': return { ...base, ordered: false, items: [''] };
       case 'image': return { ...base, src: '', alt: '', caption: '', width: 100, align: 'center' };
@@ -483,6 +484,7 @@ function scCsrfHeaders(extra) {
   }
 
   function buildCodeBlock(block) {
+    if (block.lang === 'mermaid' && window.SCFlow) return window.SCFlow.build(block, markDirty);
     const wrap = document.createElement('div');
 
     const langInput = document.createElement('input');

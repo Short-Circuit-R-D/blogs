@@ -7,3 +7,32 @@ zip/
 zips/.env
 zips/ 
 *.zip 
+
+# Secrets and local accounts
+.env
+**/.env
+test-accounts.md
+
+# Runtime data: sessions, logs, caches, user backups
+storage/**
+!storage/**/
+sess_*
+
+# Uploaded images
+/uploads/**
+!/uploads/**/
+/art/uploads/**
+!/art/uploads/**/
+
+# Articles written by users
+/art/articles/**
+!/art/articles/**/
+
+# Keep the folders and their access rules (these lines must stay after the ones above)
+!**/.gitkeep
+!**/.htaccess
+
+# Archives
+zip/
+zips/
+*.zip
