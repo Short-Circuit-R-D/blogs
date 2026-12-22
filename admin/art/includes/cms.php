@@ -120,7 +120,7 @@ function sc_cms_article(int $id): ?array
 function sc_cms_article_by_uuid(string $uuid): ?array
 {
     $uuid = strtolower(trim($uuid));
-    if (!isUuidV4($uuid) || !articleUuidColumnExists()) {
+    if (!isUuid($uuid) || !articleUuidColumnExists()) {
         return null;
     }
     $stmt = db()->prepare('SELECT id, uuid, slug, title, tag, excerpt, markdown_path, author_user_id, is_published FROM articles WHERE uuid = ?');

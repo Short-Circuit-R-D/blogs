@@ -27,6 +27,12 @@ function newUuidV4(): string
 }
 
 /** True only for a well-formed version-4 UUID (any letter case). */
+/** Any UUID version. Older rows were filled by MySQL UUID(), which is version 1, so lookups must accept it. */
+function isUuid(string $value): bool
+{
+    return (bool)preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $value);
+}
+
 function isUuidV4(string $value): bool
 {
     return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', strtolower($value));

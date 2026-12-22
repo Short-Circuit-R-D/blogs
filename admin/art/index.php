@@ -20,6 +20,10 @@ if (!empty($_GET['article']) && is_string($_GET['article'])) {
 } elseif (!empty($_GET['article_id']) && ctype_digit((string)$_GET['article_id'])) {
   $editorArticle = sc_cms_article((int)$_GET['article_id']);
 }
+if (!$editorArticle && (isset($_GET['article']) || isset($_GET['article_id']))) {
+  http_response_code(404);
+  die('Article not found. <a href="../articles">Back to Articles</a>');
+}
 if ($editorArticle && !sc_can_edit_article($editorArticle)) {
   http_response_code(403);
   die(htmlspecialchars(sc_edit_denied_message($editorArticle), ENT_QUOTES, 'UTF-8'));

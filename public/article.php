@@ -8,7 +8,7 @@ require_once __DIR__ . '/../includes/article_links.php';
 if (isset($_GET['uuid'])) {
     $uuid = strtolower(trim((string)$_GET['uuid']));
     $target = null;
-    if (isUuidV4($uuid) && articleUuidColumnExists()) {
+    if (isUuid($uuid) && articleUuidColumnExists()) {
         $stmt = db()->prepare('SELECT slug FROM articles WHERE uuid = ? AND is_published = 1');
         $stmt->execute([$uuid]);
         $target = $stmt->fetchColumn() ?: null;
