@@ -17,7 +17,11 @@
       document.head.appendChild(l);
     }
     load(KATEX + 'katex.min.js').then(function () {
-      window.katex.render(el.textContent, el, { displayMode: el.classList.contains('sc-math-block'), throwOnError: false });
+      // a middle dot inside \text{} is an error in KaTeX, so move it out as \cdot
+      var tex = el.textContent.replace(/\\text\{([^{}]*)\}/g, function (m, t) {
+        return '\\text{' + t.split('·').join('}{\\cdot}\\text{') + '}';
+      });
+      window.katex.render(tex, el, { displayMode: el.classList.contains('sc-math-block'), throwOnError: false });
     });
   }
   function diagram(code) {
