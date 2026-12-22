@@ -89,5 +89,6 @@ $css  = appRootBase() . '/public/assets/css/';
   window.addEventListener('load', send);
 })();
 </script>
+<script src="<?= e(appRootBase()) ?>/public/assets/js/sc-rich.js"></script>
 </body>
 </html>

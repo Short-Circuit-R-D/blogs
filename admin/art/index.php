@@ -104,6 +104,7 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
 <div class="sc-toast" id="sc-toast"></div>
 
 <script src="assets/js/jszip.min.js" defer></script>
+<script src="../../public/assets/js/sc-rich.js?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/js/sc-rich.js') ?>" defer></script>
 <script src="../../public/assets/js/sc-md-editor.js?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/js/sc-md-editor.js') ?>" defer></script>
 <script src="assets/js/editor.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/editor.js') ?>" defer></script>
 <script>window.SC_UPLOADS_BASE = '../../uploads/articles/'; window.SC_ARTICLE_ID = <?= $editorArticle ? (int)$editorArticle['id'] : 'null' ?>; window.SC_ARTICLE_FILE = <?= json_encode($editorArticle ? ($editorArticle['markdown_path'] ? basename($editorArticle['markdown_path']) : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '.md')) : null) ?>;</script>

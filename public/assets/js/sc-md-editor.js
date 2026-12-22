@@ -28,8 +28,9 @@
       return uploadsBase + 'articles/' + encodeURIComponent(f);
     }
     function inline(text) {
-      var t = esc(text), codes = [];
+      var t = esc(text), codes = [], math = [];
       t = t.replace(/`([^`\n]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+      t = t.replace(/(^|[^\\$])\$(?![\s$])([^$\n]*?[^\s\\$])\$(?!\d)/g, function (m, pre, tex) { math.push(tex); return pre + '\u0001' + (math.length - 1) + '\u0001'; });
       t = t.replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g, function (m, alt, url) {
         var s = imgSrc(url);
         return s === null ? m : '<img src="' + esc(s) + '" alt="' + alt + '">';
@@ -40,6 +41,7 @@
       t = t.replace(/\*\*(.+?)\*\*/gs, '<strong>$1</strong>');
       t = t.replace(/(^|[^*])\*(?!\*)(.+?)\*(?!\*)/gs, '$1<em>$2</em>');
       t = t.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+      t = t.replace(/\u0001(\d+)\u0001/g, function (m, i) { return '<span class="sc-math" dir="ltr">' + math[+i] + '</span>'; });
       return t.replace(/\n/g, '<br>');
     }
     function attrs(raw) {
@@ -66,6 +68,11 @@
           if (i < n) i++;
           var cls = m[1].trim().split(/\s+/).map(function (a) { return 'sc-' + a.replace('=', '-'); }).join(' ');
           out.push('<div class="sc-st ' + cls + '">' + makeRenderer(uploadsBase)(inner.join('\n')) + '</div>'); continue;
+        }
+        if ((m = line.match(/^\s*\$\$(.*)$/))) {
+          var tex = [m[1]]; i++;
+          while (!/\$\$\s*$/.test(tex[tex.length - 1]) && i < n) tex.push(L[i++]);
+          out.push('<div class="sc-math sc-math-block" dir="ltr">' + esc(tex.join('\n').replace(/\$\$\s*$/, '').trim()) + '</div>'); continue;
         }
         if (/^#{1,4}\s*$/.test(line)) { i++; continue; }
         if ((m = line.match(/^(#{1,4})\s+(.+)$/))) { var lv = Math.max(2, m[1].length); out.push('<h' + lv + '>' + inline(m[2]) + '</h' + lv + '>'); i++; continue; }
@@ -113,7 +120,7 @@
           out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;
         }
         var para = [];
-        while (i < n && L[i].trim() !== '' && !/^:::|^(#{1,4})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/i.test(L[i])) para.push(L[i++]);
+        while (i < n && L[i].trim() !== '' && !/^:::|^\s*\$\$|^(#{1,4})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/i.test(L[i])) para.push(L[i++]);
         if (!para.length) para.push(L[i++]);
         out.push('<p>' + inline(para.join('\n')) + '</p>');
       }

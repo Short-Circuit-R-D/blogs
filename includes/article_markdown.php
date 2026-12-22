@@ -62,6 +62,12 @@ function articleMarkdownImageSrc(string $url): ?string
 function articleMarkdownInline(string $text): string
 {
     $text = e($text);
+    // Take $math$ out first so * _ \ inside it are never read as Markdown.
+    $math = [];
+    $text = preg_replace_callback('/(?<![\\\\$])\$(?![\s$])([^$\n]+?)(?<![\s\\\\])\$(?!\d)/u', function (array $m) use (&$math): string {
+        $math[] = '<span class="sc-math" dir="ltr">' . $m[1] . '</span>';
+        return "\x01" . (count($math) - 1) . "\x01";
+    }, $text) ?? $text;
     // Images first: ![alt](url). Relative upload paths are mapped to the public
     // uploads folder; anything unsafe is left as plain (already escaped) text.
     $text = preg_replace_callback('/!\[([^\]]*)\]\(([^\s)]+)\)/u', function (array $m): string {
@@ -76,6 +82,7 @@ function articleMarkdownInline(string $text): string
     }, $text) ?? $text;
     $text = preg_replace('/\*\*(.+?)\*\*/us', '<strong>$1</strong>', $text) ?? $text;
     $text = preg_replace('/(?<!\*)\*(.+?)\*(?!\*)/us', '<em>$1</em>', $text) ?? $text;
+    $text = preg_replace_callback('/\x01(\d+)\x01/', fn(array $m) => $math[(int)$m[1]] ?? '', $text) ?? $text;
     return nl2br($text);
 }
 
@@ -140,6 +147,12 @@ function renderArticleMarkdown(string $markdown): void
             $out[] = '<div class="' . $class . '">' . ob_get_clean() . '</div>';
             continue;
         }
+        if (preg_match('/^\s*\$\$(.*)$/', $line, $dm)) {
+            $tex = [$dm[1]]; $i++;
+            while (!str_ends_with(rtrim(end($tex)), '$$') && $i < $n) $tex[] = $lines[$i++];
+            $out[] = '<div class="sc-math sc-math-block" dir="ltr">' . e(trim(preg_replace('/\$\$\s*$/', '', implode("\n", $tex)))) . '</div>';
+            continue;
+        }
         if (preg_match('/^#{1,3}\s*$/', $line)) { $i++; continue; } // empty heading block: render nothing (also avoids an endless loop)
         if (preg_match('/^(#{1,3})\s+(.+)$/u', $line, $m)) { $lvl = max(2, strlen($m[1])); $out[] = '<h' . $lvl . '>' . articleMarkdownInline($m[2]) . '</h' . $lvl . '>'; $i++; continue; }
         if (preg_match('/^(-{3,}|\*{3,}|_{3,})\s*$/', $line)) { $out[] = '<hr>'; $i++; continue; }
@@ -173,7 +186,7 @@ function renderArticleMarkdown(string $markdown): void
             continue;
         }
         if (preg_match('/^\s*([-*+]|\d+\.)\s+(.+)$/u', $line, $m)) { $ordered = str_ends_with($m[1], '.'); $items = []; $pattern = $ordered ? '/^\s*\d+\.\s+(.+)$/u' : '/^\s*[-*+]\s+(.+)$/u'; while ($i < $n && preg_match($pattern, $lines[$i], $item)) { $items[] = '<li>' . articleMarkdownInline($item[1]) . '</li>'; $i++; } $out[] = ($ordered ? '<ol>' : '<ul>') . implode('', $items) . ($ordered ? '</ol>' : '</ul>'); continue; }
-        $paragraph = []; while ($i < $n && trim($lines[$i]) !== '' && !preg_match('/^:::|^(#{1,3})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/iu', $lines[$i])) { $paragraph[] = $lines[$i++]; } if (!$paragraph) { $paragraph[] = $lines[$i++]; } // always make progress, whatever the line looks like
+        $paragraph = []; while ($i < $n && trim($lines[$i]) !== '' && !preg_match('/^:::|^\s*\$\$|^(#{1,3})\s+|^```|^>\s?|^(-{3,}|\*{3,}|_{3,})\s*$|^\[References\]\s*$|^\s*([-*+]|1\.)\s+\S/iu', $lines[$i])) { $paragraph[] = $lines[$i++]; } if (!$paragraph) { $paragraph[] = $lines[$i++]; } // always make progress, whatever the line looks like
         $out[] = '<p>' . articleMarkdownInline(implode("\n", $paragraph)) . '</p>';
     }
     echo '<div class="article-markdown' . ($rtl ? ' article-markdown-rtl' : '') . '"' . ($rtl ? ' dir="rtl"' : '') . '>' . implode("\n", $out) . '</div>';
