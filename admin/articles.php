@@ -117,7 +117,7 @@ include __DIR__ . '/partials_header.php';
               <?php endif; ?>
               <div class="article-submeta">
                 <code><?= e($a['slug']) ?></code>
-                <span class="pill" style="font-size:10px;padding:1px 6px;<?= $hasAr ? 'background:#e8f7ee;color:#146c43;' : 'background:#fff3cd;color:#856404;' ?>" title="<?= $hasAr ? 'English & Arabic ready' : 'Missing Arabic version' ?>"><?= $hasAr ? 'EN · AR' : 'EN only' ?></span>
+                <span class="status-pill <?= $hasAr ? 'status-pill-ok' : 'status-pill-warn' ?>" style="font-size:10px;padding:2px 7px;" title="<?= $hasAr ? 'English & Arabic ready' : 'Missing Arabic version' ?>"><?= $hasAr ? 'EN · AR' : 'EN only' ?></span>
                 <?php if ($u !== ''): ?>
                   <button type="button" class="uuid-copy-btn" data-copy="<?= e($u) ?>" title="Copy UUID: <?= e($u) ?>">
                     <?= adminIcon('copy', 11) ?> <?= e(substr($u, 0, 8)) ?>

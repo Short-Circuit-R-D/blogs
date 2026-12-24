@@ -107,11 +107,11 @@ include __DIR__ . '/partials_header.php';
         <td style="max-width:420px;white-space:pre-wrap;"><?= e($c['body']) ?></td>
         <td>
           <?php if ($active): ?>
-            <span class="badge-ok">Active</span>
+            <span class="status-pill status-pill-ok">Active</span>
           <?php else: ?>
-            <span class="badge-off">Hidden (Super Admin only)</span>
+            <span class="status-pill status-pill-red">Hidden (Super Admin)</span>
             <?php if (!empty($c['deleted_reason'])): ?>
-              <div class="hint">by <?= e($c['deleted_reason']) ?><?= !empty($c['deleted_by_name']) ? ' (' . e($c['deleted_by_name']) . ')' : '' ?></div>
+              <div class="hint" style="margin-top:4px;">by <?= e($c['deleted_reason']) ?><?= !empty($c['deleted_by_name']) ? ' (' . e($c['deleted_by_name']) . ')' : '' ?></div>
             <?php endif; ?>
           <?php endif; ?>
         </td>

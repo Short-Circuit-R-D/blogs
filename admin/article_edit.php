@@ -271,10 +271,10 @@ include __DIR__ . '/partials_header.php';
   <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
 
   <div class="form-grid-2">
-    <label>Title (English) <span style="color:#b00020;">*</span>
+    <label>Title (English) <span style="color:var(--sc-red);">*</span>
       <input type="text" name="title" value="<?= e($article['title']) ?>" required>
     </label>
-    <label>Title (Arabic / العربية) <span style="color:#b00020;">*</span>
+    <label>Title (Arabic / العربية) <span style="color:var(--sc-red);">*</span>
       <input type="text" name="title_ar" dir="rtl" value="<?= e($article['title_ar'] ?? '') ?>" required placeholder="عنوان المقال بالعربية">
     </label>
   </div>
@@ -294,25 +294,25 @@ include __DIR__ . '/partials_header.php';
   </div>
 
   <div class="form-grid-2">
-    <label>Excerpt (English) <span class="hint">(short summary on card)</span> <span style="color:#b00020;">*</span>
+    <label>Excerpt (English) <span class="hint">(short summary on card)</span> <span style="color:var(--sc-red);">*</span>
       <textarea name="excerpt" rows="3" required><?= e($article['excerpt']) ?></textarea>
     </label>
-    <label>Excerpt (Arabic / الملخص بالعربية) <span style="color:#b00020;">*</span>
+    <label>Excerpt (Arabic / الملخص بالعربية) <span style="color:var(--sc-red);">*</span>
       <textarea name="excerpt_ar" dir="rtl" rows="3" required placeholder="ملخص قصير يظهر في بطاقة المقال"><?= e($article['excerpt_ar'] ?? '') ?></textarea>
     </label>
   </div>
 
-  <div class="notify-box" style="display:block;margin:14px 0;">
+  <div class="cover-editor" style="margin:14px 0;">
     <strong>Bilingual Article Files (English &amp; Arabic)</strong>
-    <p class="hint" style="margin:4px 0 10px;">Both versions must be uploaded for every article (<code>.md</code>, <code>.markdown</code>, or <code>.txt</code>). The Arabic file is automatically marked RTL.</p>
+    <p class="hint" style="margin:4px 0 12px;">Both versions must be uploaded for every article (<code>.md</code>, <code>.markdown</code>, or <code>.txt</code>). The Arabic file is automatically marked RTL.</p>
     <div class="form-grid-2">
-      <label>English Article File (.md)<?= !$id ? ' <span style="color:#b00020;">*</span>' : '' ?>
+      <label>English Article File (.md)<?= !$id ? ' <span style="color:var(--sc-red);">*</span>' : '' ?>
         <input type="file" name="markdown_en" accept=".md,.markdown,.txt"<?= !$id ? ' required' : '' ?>>
-        <?php if (!empty($article['markdown_path'])): ?><span class="hint">Current: <code><?= e($article['markdown_path']) ?></code></span><?php endif; ?>
+        <?php if (!empty($article['markdown_path'])): ?><span class="status-pill status-pill-ok" style="margin-top:6px;">Uploaded: <code><?= e(basename($article['markdown_path'])) ?></code></span><?php endif; ?>
       </label>
-      <label>Arabic Article File (.md / العربية)<?= !$id ? ' <span style="color:#b00020;">*</span>' : '' ?>
+      <label>Arabic Article File (.md / العربية)<?= !$id ? ' <span style="color:var(--sc-red);">*</span>' : '' ?>
         <input type="file" name="markdown_ar" accept=".md,.markdown,.txt"<?= !$id ? ' required' : '' ?>>
-        <?php if (!empty($article['markdown_path_ar'])): ?><span class="hint">Current: <code><?= e($article['markdown_path_ar']) ?></code></span><?php else: ?><span class="hint" style="color:#856404;">Not uploaded yet</span><?php endif; ?>
+        <?php if (!empty($article['markdown_path_ar'])): ?><span class="status-pill status-pill-ok" style="margin-top:6px;">Uploaded: <code><?= e(basename($article['markdown_path_ar'])) ?></code></span><?php else: ?><span class="status-pill status-pill-warn" style="margin-top:6px;">Not uploaded yet</span><?php endif; ?>
       </label>
     </div>
   </div>

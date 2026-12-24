@@ -1,104 +1,227 @@
-/* Arabic / RTL overrides — Short Circuit Company */
+/* =====================================================================
+   Language switch, comment moderation & Arabic/RTL overrides
+   Matches SC header & light/dark design tokens in site.css / site-fixes.css
+   ===================================================================== */
+
+/* ---- Language switch button (matches .theme-btn & .nav-account) ---- */
+.lang-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #383838;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f0f0f0;
+  font-family: 'IBM Plex Sans Arabic', var(--font-body), sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.lang-switch-btn svg {
+  width: 14px;
+  height: 14px;
+  opacity: .85;
+  flex-shrink: 0;
+}
+.lang-switch-btn:hover,
+.lang-switch-btn:focus-visible {
+  border-color: var(--sc-red);
+  color: #ffffff;
+  background: rgba(235, 27, 38, 0.16);
+  outline: none;
+}
+@media (max-width: 620px) {
+  .header-right .lang-switch-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+  .header-right .lang-switch-btn svg {
+    display: none;
+  }
+}
+
+/* ---- Subtle info/warning notice (e.g. missing Arabic version) ---- */
+.alert-warning {
+  background: #fff8e6;
+  border: 1px solid #f0d58a;
+  color: #7a5200;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-md);
+}
+body.dark .alert-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
+}
+
+/* ---- Article comments: hidden state, badge & action buttons ---- */
+.comment.is-hidden {
+  opacity: .72;
+  background: var(--sc-surface);
+  border-style: dashed;
+}
+.comment-hidden-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fdecec;
+  color: #a40e16;
+  border: 1px solid #f3b7ba;
+  vertical-align: middle;
+}
+body.dark .comment-hidden-badge {
+  background: rgba(235, 27, 38, 0.15);
+  color: #ff8a90;
+  border-color: rgba(235, 27, 38, 0.35);
+}
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.comment-actions form {
+  margin: 0;
+  display: inline-flex;
+}
+.comment-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--sc-text);
+  background: transparent;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.comment-btn:hover {
+  border-color: var(--sc-text-muted);
+  background: var(--sc-surface);
+}
+.comment-btn-danger {
+  color: #b42318;
+  border-color: rgba(180, 35, 24, 0.4);
+}
+.comment-btn-danger:hover {
+  background: rgba(235, 27, 38, 0.1);
+  border-color: var(--sc-red);
+  color: var(--sc-dark-red);
+}
+body.dark .comment-btn-danger {
+  color: #ff8a90;
+  border-color: rgba(255, 138, 144, 0.4);
+}
+body.dark .comment-btn-danger:hover {
+  background: rgba(235, 27, 38, 0.18);
+  border-color: var(--sc-red);
+  color: #ffb3b7;
+}
+
+/* ---- Arabic / RTL layout overrides ---- */
 html[dir="rtl"],
 html[dir="rtl"] body {
   direction: rtl;
   text-align: right;
-  font-family: 'IBM Plex Sans Arabic', 'Poppins', system-ui, sans-serif;
+  font-family: var(--font-arabic);
 }
-
 html[dir="rtl"] h1,
 html[dir="rtl"] h2,
 html[dir="rtl"] h3,
 html[dir="rtl"] .headline,
 html[dir="rtl"] .section-title,
-html[dir="rtl"] .article-hero-title {
-  font-family: 'IBM Plex Sans Arabic', 'Poppins', system-ui, sans-serif;
+html[dir="rtl"] .article-hero-title,
+html[dir="rtl"] .eyebrow,
+html[dir="rtl"] .section-label,
+html[dir="rtl"] .home-eyebrow-pill,
+html[dir="rtl"] .main-nav a,
+html[dir="rtl"] .hero-cta,
+html[dir="rtl"] .read-more,
+html[dir="rtl"] .auth-submit {
+  font-family: var(--font-arabic);
   letter-spacing: 0;
+  text-transform: none;
 }
-
-html[dir="rtl"] .header-inner,
-html[dir="rtl"] .header-left,
-html[dir="rtl"] .header-right,
-html[dir="rtl"] .main-nav {
-  flex-direction: row;
+html[dir="rtl"] .nav-account-user {
+  padding: 0 6px 0 12px;
 }
-
 html[dir="rtl"] .hero-spotlight-badge {
   left: auto;
   right: 12px;
 }
-
 html[dir="rtl"] .hero-spotlight-tag {
   right: auto;
   left: 12px;
 }
-
 html[dir="rtl"] .card-tag {
   left: auto;
-  right: 12px;
+  right: 10px;
 }
-
 html[dir="rtl"] .terms-table th,
 html[dir="rtl"] .terms-table td,
 html[dir="rtl"] .spec-table th,
 html[dir="rtl"] .spec-table td {
   text-align: right;
 }
-
 html[dir="rtl"] .comment {
   border-left: 0;
   border-right: 3px solid var(--sc-red);
 }
-
 html[dir="rtl"] .article-why {
   border-left: 0;
   border-right: 4px solid var(--sc-red);
 }
-
 html[dir="rtl"] .article-nav-link.next {
   text-align: left;
 }
-
 html[dir="rtl"] .article-nav-link.prev {
   text-align: right;
 }
-
 html[dir="rtl"] .search-clear-x {
   right: auto;
   left: 12px;
 }
-
+html[dir="rtl"] .search-input-pill input {
+  padding-right: 42px;
+  padding-left: 36px;
+}
+html[dir="rtl"] .search-icon {
+  left: auto;
+  right: 14px;
+}
 html[dir="rtl"] .formula-box code,
 html[dir="rtl"] code,
 html[dir="rtl"] pre {
   direction: ltr;
   unicode-bidi: isolate;
 }
-
-/* Language switch pill */
-.lang-switch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 6px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.2);
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background .15s, border-color .15s;
-}
-.lang-switch-btn:hover {
-  background: rgba(255,255,255,0.1);
-  border-color: var(--sc-red);
-}
-@media (max-width: 768px) {
-  .header-right .lang-switch-btn {
-    padding: 5px 9px;
-    font-size: 11px;
+@media (max-width: 1100px) {
+  html[dir="rtl"] .main-nav {
+    left: auto;
+    right: 0;
+    transform: translateX(100%);
+  }
+  html[dir="rtl"] .main-nav.open {
+    transform: translateX(0);
   }
 }

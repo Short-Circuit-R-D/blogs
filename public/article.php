@@ -174,7 +174,7 @@ include __DIR__ . '/partials_header.php';
 
 <div class="wrap section" style="border-top:none;">
   <?php if ($arBodyMissing): ?>
-    <div class="alert" style="margin-bottom:var(--space-md);"><?= e(t('article.ar_missing')) ?></div>
+    <div class="alert-warning"><?= e(t('article.ar_missing')) ?></div>
   <?php endif; ?>
   <?php renderShareBar(articlePermalink($article['slug']), $dispTitle, $dispIntro ?: $dispExcerpt, false, 'article', (string)$article['slug']); ?>
 
@@ -283,39 +283,39 @@ include __DIR__ . '/partials_header.php';
             $cIsOwn = $meUid > 0 && $c['user_id'] !== null && (int)$c['user_id'] === $meUid;
             $canSoftDel = $cActive && ($meIsSuper || $meCanManageComments || ($cIsOwn && $meCanDeleteOwn));
         ?>
-        <article class="comment<?= $cActive ? '' : ' is-hidden' ?>"<?= $cActive ? '' : ' style="opacity:.68;"' ?>>
+        <article class="comment<?= $cActive ? '' : ' is-hidden' ?>">
           <p class="comment-meta">
             <strong><?= e($c['user_name'] ?: 'Reader') ?></strong>
             · <?= e(date('M j, Y g:ia', strtotime($c['created_at']))) ?>
             <?php if (!$cActive): ?>
-              · <span class="badge-off" style="font-size:11px;padding:1px 6px;border-radius:4px;background:#fee;color:#a00;"><?= e(t('comment.hidden_badge')) ?><?= !empty($c['deleted_reason']) ? ' (' . e($c['deleted_reason']) . ')' : '' ?></span>
+              · <span class="comment-hidden-badge"><?= e(t('comment.hidden_badge')) ?><?= !empty($c['deleted_reason']) ? ' · ' . e($c['deleted_reason']) : '' ?></span>
             <?php endif; ?>
           </p>
           <p><?= nl2br(e($c['body'])) ?></p>
           <?php if ($canSoftDel || ($meIsSuper && !$cActive) || $meIsSuper): ?>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          <div class="comment-actions">
             <?php if ($canSoftDel): ?>
-              <form method="post" action="<?= e(articleUrl($article['slug'])) ?>" onsubmit="return confirm('<?= e(t('comment.delete_confirm')) ?>');" style="display:inline;">
+              <form method="post" action="<?= e(articleUrl($article['slug'])) ?>" onsubmit="return confirm('<?= e(t('comment.delete_confirm')) ?>');">
                 <input type="hidden" name="csrf" value="<?= e(userCsrfToken()) ?>">
                 <input type="hidden" name="action" value="delete_comment">
                 <input type="hidden" name="comment_id" value="<?= $cid ?>">
-                <button type="submit" class="btn-secondary" style="padding:4px 10px;font-size:12px;"><?= e(t('comment.delete')) ?></button>
+                <button type="submit" class="comment-btn comment-btn-danger"><?= e(t('comment.delete')) ?></button>
               </form>
             <?php endif; ?>
             <?php if ($meIsSuper && !$cActive): ?>
-              <form method="post" action="<?= e(articleUrl($article['slug'])) ?>" style="display:inline;">
+              <form method="post" action="<?= e(articleUrl($article['slug'])) ?>">
                 <input type="hidden" name="csrf" value="<?= e(userCsrfToken()) ?>">
                 <input type="hidden" name="action" value="restore_comment">
                 <input type="hidden" name="comment_id" value="<?= $cid ?>">
-                <button type="submit" class="btn-secondary" style="padding:4px 10px;font-size:12px;"><?= e(t('comment.restore')) ?></button>
+                <button type="submit" class="comment-btn"><?= e(t('comment.restore')) ?></button>
               </form>
             <?php endif; ?>
             <?php if ($meIsSuper): ?>
-              <form method="post" action="<?= e(articleUrl($article['slug'])) ?>" onsubmit="return confirm('<?= e(t('comment.hard_confirm')) ?>');" style="display:inline;">
+              <form method="post" action="<?= e(articleUrl($article['slug'])) ?>" onsubmit="return confirm('<?= e(t('comment.hard_confirm')) ?>');">
                 <input type="hidden" name="csrf" value="<?= e(userCsrfToken()) ?>">
                 <input type="hidden" name="action" value="hard_delete_comment">
                 <input type="hidden" name="comment_id" value="<?= $cid ?>">
-                <button type="submit" class="btn-secondary" style="padding:4px 10px;font-size:12px;color:#b00020;border-color:#b00020;"><?= e(t('comment.hard_delete')) ?></button>
+                <button type="submit" class="comment-btn comment-btn-danger"><?= e(t('comment.hard_delete')) ?></button>
               </form>
             <?php endif; ?>
           </div>
