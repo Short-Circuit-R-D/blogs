@@ -45,8 +45,8 @@ foreach (settingDefaults() as $key => [$def, $type]) {
     $meta = $byKey[$key] ?? ['label' => $key, 'description' => '', 'group_name' => 'general'];
     $groups[$meta['group_name']][] = [$key, $type, $meta];
 }
-$titles = ['tags' => 'Tags', 'categories' => 'Categories', 'community' => 'Community', 'review' => 'Review', 'api' => 'API', 'general' => 'General'];
-$icons  = ['tags' => 'tags', 'categories' => 'categories', 'community' => 'topics', 'review' => 'submissions', 'api' => 'key', 'general' => 'settings'];
+$titles = ['homepage' => 'Homepage Sections', 'tags' => 'Tags', 'categories' => 'Categories', 'community' => 'Community', 'review' => 'Review', 'api' => 'API', 'general' => 'General'];
+$icons  = ['homepage' => 'globe', 'tags' => 'tags', 'categories' => 'categories', 'community' => 'topics', 'review' => 'submissions', 'api' => 'key', 'general' => 'settings'];
 
 $pageTitle = 'Settings';
 $activeNav = 'settings';

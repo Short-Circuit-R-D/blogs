@@ -2,8 +2,10 @@
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/permissions.php';
 require_once __DIR__ . '/settings.php';
+require_once __DIR__ . '/i18n.php';
 
 require_once __DIR__ . '/session.php';
+initSiteLang();
 
 /** The logged-in site user (subscriber account), distinct from admin sessions. */
 function currentUser(): ?array

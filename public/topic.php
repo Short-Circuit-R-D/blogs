@@ -23,12 +23,13 @@ if (!$approved && !$isOwner && !publicCan('topics.moderate')) {
     die('Topic not found.');
 }
 
+$isSuper = $ready && cqIsSuper($meId);
 $isMod = $ready && cqIsMod($meId);
 $locked = !empty($topic['is_locked']);
 $canAnswer = $ready && $approved && cqCan($meId, 'community.answer') && (!$locked || $isMod);
 $answerSort = in_array($_GET['sort'] ?? '', ['oldest', 'newest', 'liked'], true) ? $_GET['sort'] : 'oldest';
 $views = $approved ? recordContentView('topic', (int)$topic['id']) : (int)($topic['view_count'] ?? 0);
-$thread = ($ready && $approved) ? cqThread((int)$topic['id'], $isMod, $answerSort) : [];
+$thread = ($ready && $approved) ? cqThread((int)$topic['id'], $isSuper, $answerSort) : [];
 $answerCount = 0;
 foreach ($thread as $a) foreach (array_merge([$a], $a['replies']) as $x) if ($x['status'] === 'visible') $answerCount++;
 $type = cqType($topic['post_type'] ?? null);
@@ -60,28 +61,30 @@ include __DIR__ . '/partials_header.php';
 require_once __DIR__ . '/partials_md_editor.php';
 
 /** One reply at any depth (flat list; indentation comes from depth). */
-$renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $locked, $draft): void {
+$renderReply = function (array $r) use ($topic, $meId, $isSuper, $isMod, $canAnswer, $locked, $draft): void {
     $id = (int)$r['id'];
-    $hidden = $r['status'] !== 'visible';
+    $hidden = $r['status'] !== 'visible' || (int)($r['is_active'] ?? 1) !== 1;
     $own = $meId !== null && (int)$r['user_id'] === $meId;
     $d = min((int)$r['depth'], CQ_SHOW_DEPTH);
     $canEdit = !$hidden && ($isMod || ($own && !$locked && cqCan($meId, 'community.answer')));
-    $canRemove = !$hidden && ($isMod || ($own && !$locked));
+    $canRemove = !$hidden && ($isSuper || $isMod || ($own && !$locked));
     $openDraft = $draft && ($draft['kind'] ?? '') === 'reply' && (int)($draft['parent'] ?? 0) === $id;
     ?>
     <div class="qa-reply d<?= $d ?><?= $hidden ? ' is-hidden' : '' ?>" id="post-<?= $id ?>">
       <div class="qa-reply-main">
+        <?php if ($hidden && !$isSuper): ?>
+          <div>
+            <p class="qa-removed"><?= e(function_exists('t') ? t('comment.removed_stub', 'This comment was deleted.') : 'This comment was deleted.') ?></p>
+          </div>
+        <?php else: ?>
         <?= qaAvatar($r['author_name'], true) ?>
         <div>
           <div class="qa-reply-head">
             <strong><?= e($r['author_name']) ?></strong><?= qaTeamPill($r['author_role']) ?>
             <?php if ($r['reply_to'] !== '' && (int)$r['depth'] > 0): ?><span class="to"><?= qaIcon('reply') ?> <?= e($r['reply_to']) ?></span><?php endif; ?>
             <span><?= e(cqTimeAgo($r['created_at'])) ?><?= $r['edited_at'] ? ' · edited' : '' ?></span>
-            <?php if ($hidden): ?><span class="qa-badge">Removed</span><?php endif; ?>
+            <?php if ($hidden): ?><span class="qa-badge">Hidden (Super Admin only)<?= !empty($r['deleted_reason']) ? ' · ' . e($r['deleted_reason']) : '' ?></span><?php endif; ?>
           </div>
-          <?php if ($hidden && !$isMod): ?>
-            <p class="qa-removed">This reply was removed.</p>
-          <?php else: ?>
             <div class="qa-reply-body" data-qa-view="<?= $id ?>"><?= cqLinkify(renderUserMarkdown((string)$r['body'])) ?></div>
             <?php if ($canEdit): ?>
             <form class="qa-inline-form" method="post" action="community_action.php" data-qa-edit-form="<?= $id ?>" hidden>
@@ -94,15 +97,14 @@ $renderReply = function (array $r) use ($topic, $meId, $isMod, $canAnswer, $lock
               <?php if (!$hidden) echo qaReactBar('post', $id, (int)$topic['id'], $meId); ?>
               <?php if ($canAnswer && !$hidden): ?><button type="button" class="qa-link" data-qa-reply="<?= $id ?>" data-qa-name="<?= e($r['author_name']) ?>"><?= qaIcon('reply') ?> Reply</button><?php endif; ?>
               <?php if ($canEdit): ?><button type="button" class="qa-link" data-qa-edit="<?= $id ?>"><?= qaIcon('edit') ?> Edit</button><?php endif; ?>
-              <?php if ($canRemove): ?><?= qaActionForm('hide', ['post_id' => $id], 'Delete', 'trash', 'qa-link danger', 'Remove this reply?') ?><?php endif; ?>
-              <?php if ($hidden && $isMod): ?><?= qaActionForm('restore', ['post_id' => $id], 'Restore', 'restore') ?><?php endif; ?>
+              <?php if ($canRemove): ?><?= qaActionForm('hide', ['post_id' => $id], 'Delete', 'trash', 'qa-link danger', 'Delete this comment? It will be hidden from everyone except Super Admin.') ?><?php endif; ?>
+              <?php if ($hidden && $isSuper): ?><?= qaActionForm('restore', ['post_id' => $id], 'Restore', 'restore') ?><?php endif; ?>
+              <?php if ($isSuper): ?><?= qaActionForm('hard_delete', ['post_id' => $id], 'Delete permanently', 'trash', 'qa-link danger', 'Permanently delete this comment and its replies? This cannot be undone.') ?><?php endif; ?>
               <button type="button" class="qa-link" data-qa-copy="post-<?= $id ?>"><?= qaIcon('link') ?> Link</button>
             </div>
-          <?php endif; ?>
         </div>
+        <?php endif; ?>
       </div>
-      <?php if ($canAnswer && !$hidden): ?>
-      <?php endif; ?>
     </div>
     <?php
 };

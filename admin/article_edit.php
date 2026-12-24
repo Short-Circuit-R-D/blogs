@@ -15,10 +15,10 @@ if ($__aid) {
 }
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST['id'] : 0);
-$article = ['id' => 0, 'slug' => '', 'tag' => 'Topic', 'icon' => 'standard', 'image_url' => '', 'title' => '', 'excerpt' => '',
-    'intro' => '', 'why_text' => '', 'physical_text' => '', 'physio_text' => '', 'psycho_text' => '',
+$article = ['id' => 0, 'slug' => '', 'tag' => 'Topic', 'tag_ar' => '', 'icon' => 'standard', 'image_url' => '', 'title' => '', 'title_ar' => '', 'excerpt' => '', 'excerpt_ar' => '',
+    'intro' => '', 'intro_ar' => '', 'why_text' => '', 'why_text_ar' => '', 'physical_text' => '', 'physio_text' => '', 'psycho_text' => '',
     'formula_text' => '', 'formula_note' => '', 'simulator_url' => '',
-    'simulator_label' => '', 'is_published' => 0, 'sort_order' => 0];
+    'simulator_label' => '', 'markdown_path' => '', 'markdown_path_ar' => '', 'is_published' => 0, 'sort_order' => 0];
 
 if ($id) {
     $stmt = db()->prepare('SELECT * FROM articles WHERE id = ?');
@@ -63,12 +63,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     csrfCheck();
 
     $article['title']           = trim($_POST['title'] ?? '');
-    $article['tag']              = trim($_POST['tag'] ?? 'Topic');
-    $article['icon']              = trim($_POST['icon'] ?? 'standard');
-    $article['image_url']         = trim($_POST['image_url'] ?? '') ?: null;
-    $article['excerpt']           = trim($_POST['excerpt'] ?? '');
-    $article['intro'] = $isMd ? $article['excerpt'] : trim($_POST['intro'] ?? '');
-    if (!$isMd) $article['why_text'] = trim($_POST['why_text'] ?? '');
+    $article['title_ar']        = trim($_POST['title_ar'] ?? '');
+    $article['tag']             = trim($_POST['tag'] ?? 'Topic');
+    $article['tag_ar']          = trim($_POST['tag_ar'] ?? '');
+    $article['icon']            = trim($_POST['icon'] ?? 'standard');
+    $article['image_url']       = trim($_POST['image_url'] ?? '') ?: null;
+    $article['excerpt']         = trim($_POST['excerpt'] ?? '');
+    $article['excerpt_ar']      = trim($_POST['excerpt_ar'] ?? '');
+    $article['intro']           = $isMd ? $article['excerpt'] : trim($_POST['intro'] ?? '');
+    $article['intro_ar']        = $isMd ? $article['excerpt_ar'] : trim($_POST['intro_ar'] ?? '');
+    if (!$isMd) {
+        $article['why_text']    = trim($_POST['why_text'] ?? '');
+        $article['why_text_ar'] = trim($_POST['why_text_ar'] ?? '');
+    }
     // Same rule as the Details panel in Article Creator: publishing needs articles.publish.
     $article['is_published']      = $id ? (int)$article['is_published'] : 0;
     if (can('articles.publish') && isset($_POST['pub_submitted'])) $article['is_published'] = empty($_POST['is_published']) ? 0 : 1;
@@ -76,11 +83,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     $slugInput                    = trim($_POST['slug'] ?? '');
     $article['slug']              = $slugInput !== '' ? slugify($slugInput) : slugify($article['title']);
 
-    if ($article['title'] === '')   $errors[] = 'Title is required.';
-    if ($article['excerpt'] === '') $errors[] = 'Excerpt is required.';
-    if ($article['intro'] === '' && !$isMd) $errors[] = 'Intro is required.';
-    if ($article['slug'] === '')    $errors[] = 'Slug could not be generated — add a title or a manual slug.';
+    if ($article['title'] === '')      $errors[] = 'English Title is required.';
+    if ($article['title_ar'] === '')   $errors[] = 'Arabic Title is required (both EN and AR versions are required).';
+    if ($article['excerpt'] === '')    $errors[] = 'English Excerpt is required.';
+    if ($article['excerpt_ar'] === '') $errors[] = 'Arabic Excerpt is required (both EN and AR versions are required).';
+    if ($article['intro'] === '' && !$isMd) $errors[] = 'English Intro is required.';
+    if ($article['slug'] === '')       $errors[] = 'Slug could not be generated — add a title or a manual slug.';
     if ($article['slug'] !== '' && isUuidV4($article['slug'])) $errors[] = 'The slug cannot look like a UUID (it would clash with /a/{uuid} links). Use a readable slug.';
+
+    // Optional / required Markdown uploads for EN and AR versions.
+    $mdEnUploaded = !empty($_FILES['markdown_en']['name']) && (int)($_FILES['markdown_en']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    $mdArUploaded = !empty($_FILES['markdown_ar']['name']) && (int)($_FILES['markdown_ar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    $mdEnTmp = null; $mdArTmp = null;
+    if ($mdEnUploaded) {
+        $ext = strtolower(pathinfo((string)$_FILES['markdown_en']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['md', 'markdown', 'txt'], true)) $errors[] = 'English article file must be a .md / .markdown / .txt file.';
+        elseif ((int)$_FILES['markdown_en']['error'] !== UPLOAD_ERR_OK) $errors[] = 'English article file upload failed.';
+        else $mdEnTmp = (string)$_FILES['markdown_en']['tmp_name'];
+    }
+    if ($mdArUploaded) {
+        $ext = strtolower(pathinfo((string)$_FILES['markdown_ar']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['md', 'markdown', 'txt'], true)) $errors[] = 'Arabic article file must be a .md / .markdown / .txt file.';
+        elseif ((int)$_FILES['markdown_ar']['error'] !== UPLOAD_ERR_OK) $errors[] = 'Arabic article file upload failed.';
+        else $mdArTmp = (string)$_FILES['markdown_ar']['tmp_name'];
+    }
+    // Enforce uploading BOTH EN & AR markdown files when creating a new article.
+    if (!$id && (!$mdEnTmp || !$mdArTmp)) {
+        $errors[] = 'You must upload both the English (.md) and Arabic (.md) article files when creating a new article.';
+    }
+    // When editing an existing article, require uploading the missing language if one is uploaded without the other.
+    if ($id && (($mdEnTmp && !$mdArTmp && empty($article['markdown_path_ar'])) || ($mdArTmp && !$mdEnTmp && empty($article['markdown_path'])))) {
+        $errors[] = 'Please upload both English and Arabic article (.md) files so both language versions exist.';
+    }
 
     $relatedSubmitted = $linksEnabled && isset($_POST['related_submitted']);
     if ($relatedSubmitted) {
@@ -112,20 +146,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
         $pdo->beginTransaction();
         try {
             if ($id) {
-                $stmt = $pdo->prepare('UPDATE articles SET slug=?, tag=?, icon=?, image_url=?, title=?, excerpt=?, intro=?, why_text=?, physical_text=?, physio_text=?, psycho_text=?, formula_text=?, formula_note=?, simulator_url=?, simulator_label=?, is_published=?, sort_order=? WHERE id=?');
-                $stmt->execute([$article['slug'], $article['tag'], $article['icon'], $article['image_url'], $article['title'], $article['excerpt'],
-                    $article['intro'], $article['why_text'], $article['physical_text'], $article['physio_text'], $article['psycho_text'],
+                $stmt = $pdo->prepare('UPDATE articles SET slug=?, tag=?, tag_ar=?, icon=?, image_url=?, title=?, title_ar=?, excerpt=?, excerpt_ar=?, intro=?, intro_ar=?, why_text=?, why_text_ar=?, physical_text=?, physio_text=?, psycho_text=?, formula_text=?, formula_note=?, simulator_url=?, simulator_label=?, is_published=?, sort_order=? WHERE id=?');
+                $stmt->execute([$article['slug'], $article['tag'], $article['tag_ar'] ?: null, $article['icon'], $article['image_url'], $article['title'], $article['title_ar'], $article['excerpt'], $article['excerpt_ar'],
+                    $article['intro'], $article['intro_ar'] ?: null, $article['why_text'], $article['why_text_ar'] ?: null, $article['physical_text'], $article['physio_text'], $article['psycho_text'],
                     $article['formula_text'], $article['formula_note'], $article['simulator_url'], $article['simulator_label'],
                     $article['is_published'], $article['sort_order'], $id]);
             } else {
                 $withUuid = articleUuidColumnExists(); // public UUID, set once on create (never in the UPDATE)
-                $stmt = $pdo->prepare('INSERT INTO articles (' . ($withUuid ? 'uuid, ' : '') . 'slug, tag, icon, image_url, title, excerpt, intro, why_text, physical_text, physio_text, psycho_text, formula_text, formula_note, simulator_url, simulator_label, is_published, sort_order) VALUES (' . ($withUuid ? '?,' : '') . '?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-                $stmt->execute(array_merge($withUuid ? [newUuidV4()] : [], [$article['slug'], $article['tag'], $article['icon'], $article['image_url'], $article['title'], $article['excerpt'],
-                    $article['intro'], $article['why_text'], $article['physical_text'], $article['physio_text'], $article['psycho_text'],
+                $stmt = $pdo->prepare('INSERT INTO articles (' . ($withUuid ? 'uuid, ' : '') . 'slug, tag, tag_ar, icon, image_url, title, title_ar, excerpt, excerpt_ar, intro, intro_ar, why_text, why_text_ar, physical_text, physio_text, psycho_text, formula_text, formula_note, simulator_url, simulator_label, is_published, sort_order) VALUES (' . ($withUuid ? '?,' : '') . '?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+                $stmt->execute(array_merge($withUuid ? [newUuidV4()] : [], [$article['slug'], $article['tag'], $article['tag_ar'] ?: null, $article['icon'], $article['image_url'], $article['title'], $article['title_ar'], $article['excerpt'], $article['excerpt_ar'],
+                    $article['intro'], $article['intro_ar'] ?: null, $article['why_text'], $article['why_text_ar'] ?: null, $article['physical_text'], $article['physio_text'], $article['psycho_text'],
                     $article['formula_text'], $article['formula_note'], $article['simulator_url'], $article['simulator_label'],
                     $article['is_published'], $article['sort_order']]));
                 $id = (int)$pdo->lastInsertId();
                 $pdo->prepare('UPDATE articles SET author_user_id = ? WHERE id = ? AND author_user_id IS NULL')->execute([currentUserId(), $id]);
+            }
+
+            // Save uploaded EN and AR markdown files under art/articles/
+            $mdDir = dirname(__DIR__) . '/art/articles';
+            if (($mdEnTmp || $mdArTmp) && !is_dir($mdDir)) {
+                @mkdir($mdDir, 0775, true);
+            }
+            if ($mdEnTmp) {
+                $enName = $article['slug'] . '-' . $id . '.md';
+                $enContent = str_replace("\r\n", "\n", (string)file_get_contents($mdEnTmp));
+                if (file_put_contents($mdDir . '/' . $enName, $enContent) === false) {
+                    throw new RuntimeException('Could not save English Markdown file.');
+                }
+                $pdo->prepare('UPDATE articles SET markdown_path = ? WHERE id = ?')->execute(['art/articles/' . $enName, $id]);
+            }
+            if ($mdArTmp) {
+                $arName = $article['slug'] . '-' . $id . '-ar.md';
+                $arContent = ltrim(str_replace("\r\n", "\n", (string)file_get_contents($mdArTmp)));
+                if (!preg_match('/^<!--\s*dir:\s*rtl\s*-->/i', $arContent)) {
+                    $arContent = "<!-- dir: rtl -->\n\n" . $arContent;
+                }
+                if (file_put_contents($mdDir . '/' . $arName, $arContent) === false) {
+                    throw new RuntimeException('Could not save Arabic Markdown file.');
+                }
+                $pdo->prepare('UPDATE articles SET markdown_path_ar = ? WHERE id = ?')->execute(['art/articles/' . $arName, $id]);
             }
 
             // Two-way related links are saved in the same transaction as the article
@@ -212,21 +271,51 @@ include __DIR__ . '/partials_header.php';
   <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
 
   <div class="form-grid-2">
-    <label>Title
+    <label>Title (English) <span style="color:#b00020;">*</span>
       <input type="text" name="title" value="<?= e($article['title']) ?>" required>
     </label>
-    <label>Slug <span class="hint">(leave blank to auto-generate)</span>
-      <input type="text" name="slug" value="<?= e($article['slug']) ?>" placeholder="e.g. cri">
+    <label>Title (Arabic / العربية) <span style="color:#b00020;">*</span>
+      <input type="text" name="title_ar" dir="rtl" value="<?= e($article['title_ar'] ?? '') ?>" required placeholder="عنوان المقال بالعربية">
     </label>
   </div>
 
-  <label>Tag / topic
-    <input type="text" name="tag" value="<?= e($article['tag']) ?>">
-  </label>
+  <div class="form-grid-2">
+    <label>Slug <span class="hint">(leave blank to auto-generate)</span>
+      <input type="text" name="slug" value="<?= e($article['slug']) ?>" placeholder="e.g. cri">
+    </label>
+    <div class="form-grid-2" style="gap:10px;">
+      <label>Tag / topic (EN)
+        <input type="text" name="tag" value="<?= e($article['tag']) ?>">
+      </label>
+      <label>Tag / topic (AR)
+        <input type="text" name="tag_ar" dir="rtl" value="<?= e($article['tag_ar'] ?? '') ?>" placeholder="موضوع">
+      </label>
+    </div>
+  </div>
 
-  <label>Excerpt <span class="hint">(short summary shown on the article card)</span>
-    <textarea name="excerpt" rows="3" required><?= e($article['excerpt']) ?></textarea>
-  </label>
+  <div class="form-grid-2">
+    <label>Excerpt (English) <span class="hint">(short summary on card)</span> <span style="color:#b00020;">*</span>
+      <textarea name="excerpt" rows="3" required><?= e($article['excerpt']) ?></textarea>
+    </label>
+    <label>Excerpt (Arabic / الملخص بالعربية) <span style="color:#b00020;">*</span>
+      <textarea name="excerpt_ar" dir="rtl" rows="3" required placeholder="ملخص قصير يظهر في بطاقة المقال"><?= e($article['excerpt_ar'] ?? '') ?></textarea>
+    </label>
+  </div>
+
+  <div class="notify-box" style="display:block;margin:14px 0;">
+    <strong>Bilingual Article Files (English &amp; Arabic)</strong>
+    <p class="hint" style="margin:4px 0 10px;">Both versions must be uploaded for every article (<code>.md</code>, <code>.markdown</code>, or <code>.txt</code>). The Arabic file is automatically marked RTL.</p>
+    <div class="form-grid-2">
+      <label>English Article File (.md)<?= !$id ? ' <span style="color:#b00020;">*</span>' : '' ?>
+        <input type="file" name="markdown_en" accept=".md,.markdown,.txt"<?= !$id ? ' required' : '' ?>>
+        <?php if (!empty($article['markdown_path'])): ?><span class="hint">Current: <code><?= e($article['markdown_path']) ?></code></span><?php endif; ?>
+      </label>
+      <label>Arabic Article File (.md / العربية)<?= !$id ? ' <span style="color:#b00020;">*</span>' : '' ?>
+        <input type="file" name="markdown_ar" accept=".md,.markdown,.txt"<?= !$id ? ' required' : '' ?>>
+        <?php if (!empty($article['markdown_path_ar'])): ?><span class="hint">Current: <code><?= e($article['markdown_path_ar']) ?></code></span><?php else: ?><span class="hint" style="color:#856404;">Not uploaded yet</span><?php endif; ?>
+      </label>
+    </div>
+  </div>
 
   <?php if ($canCat && $catList): ?>
   <div>
@@ -298,17 +387,22 @@ include __DIR__ . '/partials_header.php';
   </details>
 
   <?php if (!$isMd): ?>
-  <label>Intro <span class="hint">(main definition paragraph)</span>
-    <textarea name="intro" rows="4" required><?= e($article['intro']) ?></textarea>
-  </label>
-  <?php endif; ?>
-
-  <?php if (!$isMd): ?>
-
-  <label>Why it matters
-    <textarea name="why_text" rows="3"><?= e($article['why_text']) ?></textarea>
-  </label>
-
+  <div class="form-grid-2">
+    <label>Intro (English) <span class="hint">(main definition paragraph)</span>
+      <textarea name="intro" rows="4" required><?= e($article['intro']) ?></textarea>
+    </label>
+    <label>Intro (Arabic / العربية)
+      <textarea name="intro_ar" dir="rtl" rows="4"><?= e($article['intro_ar'] ?? '') ?></textarea>
+    </label>
+  </div>
+  <div class="form-grid-2">
+    <label>Why it matters (English)
+      <textarea name="why_text" rows="3"><?= e($article['why_text']) ?></textarea>
+    </label>
+    <label>Why it matters (Arabic / العربية)
+      <textarea name="why_text_ar" dir="rtl" rows="3"><?= e($article['why_text_ar'] ?? '') ?></textarea>
+    </label>
+  </div>
   <?php endif; ?>
 
   <div class="form-actions">

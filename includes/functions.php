@@ -836,15 +836,26 @@ function parseSubscribeProfession(array $post): array
     return ['profession' => $key, 'profession_other' => null, 'error' => null];
 }
 
-function getArticleComments(int $articleId): array
+function isSuperAdminUser(?int $uid): bool
+{
+    if ($uid === null || $uid <= 0) return false;
+    if (!function_exists('permEffective')) {
+        require_once __DIR__ . '/permissions.php';
+    }
+    $eff = permEffective($uid);
+    return !empty($eff['active']) && !empty($eff['super']);
+}
+
+function getArticleComments(int $articleId, bool $includeInactive = false): array
 {
     try {
+        $where = $includeInactive ? 'c.article_id = ?' : 'c.article_id = ? AND c.is_active = 1';
         $stmt = db()->prepare(
-            'SELECT c.*, u.name AS user_name
+            "SELECT c.*, u.name AS user_name
              FROM article_comments c
              LEFT JOIN users u ON u.id = c.user_id
-             WHERE c.article_id = ?
-             ORDER BY c.created_at ASC, c.id ASC'
+             WHERE $where
+             ORDER BY c.created_at ASC, c.id ASC"
         );
         $stmt->execute([$articleId]);
         return $stmt->fetchAll();
@@ -857,9 +868,51 @@ function addArticleComment(int $articleId, int $userId, string $body): bool
 {
     $body = trim($body);
     if ($body === '' || strlen($body) > 4000) return false;
-    $stmt = db()->prepare('INSERT INTO article_comments (article_id, user_id, body) VALUES (?,?,?)');
+    $stmt = db()->prepare('INSERT INTO article_comments (article_id, user_id, body, is_active) VALUES (?,?,?,1)');
     $stmt->execute([$articleId, $userId, $body]);
     return true;
+}
+
+/** @return array{ok:bool, error:?string} */
+function softDeleteArticleComment(int $commentId, int $actorId): array
+{
+    $st = db()->prepare('SELECT id, user_id, is_active FROM article_comments WHERE id = ?');
+    $st->execute([$commentId]);
+    $c = $st->fetch();
+    if (!$c) return ['ok' => false, 'error' => 'Comment not found.'];
+    if (!(int)$c['is_active']) return ['ok' => true, 'error' => null];
+
+    $isSuper = isSuperAdminUser($actorId);
+    $isOwner = $c['user_id'] !== null && (int)$c['user_id'] === $actorId && userCan($actorId, 'comments.delete_own');
+    $canManage = userCan($actorId, 'comments.manage');
+    if (!$isSuper && !$isOwner && !$canManage) {
+        return ['ok' => false, 'error' => 'You do not have permission to delete this comment.'];
+    }
+    $reason = $isSuper ? 'super_admin' : ($isOwner ? 'user' : 'moderator');
+    db()->prepare('UPDATE article_comments SET is_active = 0, deleted_by = ?, deleted_at = NOW(), deleted_reason = ? WHERE id = ?')
+        ->execute([$actorId, $reason, $commentId]);
+    return ['ok' => true, 'error' => null];
+}
+
+/** Only Super Admin can restore an inactive/deleted article comment. */
+function restoreArticleComment(int $commentId, int $actorId): array
+{
+    if (!isSuperAdminUser($actorId)) {
+        return ['ok' => false, 'error' => 'Only a Super Admin can restore deleted comments.'];
+    }
+    db()->prepare('UPDATE article_comments SET is_active = 1, deleted_by = NULL, deleted_at = NULL, deleted_reason = NULL WHERE id = ?')
+        ->execute([$commentId]);
+    return ['ok' => true, 'error' => null];
+}
+
+/** Only Super Admin can permanently delete any article comment. */
+function hardDeleteArticleComment(int $commentId, int $actorId): array
+{
+    if (!isSuperAdminUser($actorId)) {
+        return ['ok' => false, 'error' => 'Only a Super Admin can permanently delete comments.'];
+    }
+    db()->prepare('DELETE FROM article_comments WHERE id = ?')->execute([$commentId]);
+    return ['ok' => true, 'error' => null];
 }
 
 /**
@@ -1528,12 +1581,12 @@ function notifySubscribers(array $article): int
 /** Fixed role list, lowest to highest power. `admin` = full admin / high board. */
 function allRoles(): array
 {
-    return ['client', 'employee', 'leader', 'admin'];
+    return ['user', 'employee', 'leader', 'admin'];
 }
 
 function roleLabel(string $role): string
 {
-    $labels = ['client' => 'Client', 'employee' => 'Employee (SC)', 'leader' => 'Leader', 'admin' => 'Full Admin / High Board'];
+    $labels = ['user' => 'User', 'employee' => 'Employee (SC)', 'leader' => 'Leader', 'admin' => 'Full Admin / High Board'];
     return $labels[$role] ?? ucfirst($role);
 }
 
@@ -1573,7 +1626,7 @@ function roleCan(string $role, string $permission): bool
 function userAutoPublishes(array $user): bool
 {
     if (!empty($user['is_preapproved'])) return true;
-    return roleCan($user['role'] ?? 'client', 'auto_publish_topics');
+    return roleCan($user['role'] ?? 'user', 'auto_publish_topics');
 }
 
 /** Make a unique slug for discussion_topics by appending -2, -3, ... on collision. */

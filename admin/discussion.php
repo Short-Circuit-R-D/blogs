@@ -3,7 +3,11 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/community_content.php';
 require_once __DIR__ . '/../includes/community_qa.php';
 requireLogin();
-requireCan('topics.moderate');
+if (!can('topics.moderate') && !can('comments.manage') && !isSuperAdminUser(currentUserId())) {
+    permDeny('comments.manage');
+}
+$meId = (int)currentUserId();
+$isSuper = isSuperAdminUser($meId);
 $pdo = db();
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $topic = $id ? cqTopicById($id) : null;
@@ -52,24 +56,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($ready && ($action === 'lock' || $action === 'unlock')) {
         $pdo->prepare('UPDATE discussion_topics SET is_locked = ? WHERE id = ?')->execute([$action === 'lock' ? 1 : 0, $id]);
     }
-    if ($ready && ($action === 'hide' || $action === 'restore')) {
-        $pdo->prepare('UPDATE community_posts SET status = ? WHERE id = ? AND topic_id = ?')->execute([$action === 'hide' ? 'hidden' : 'visible', $postId, $id]);
-        cqRecountTopic($id);
+    if ($ready && $action === 'hide') {
+        cqSetPostHidden($postId, $meId, true);
+    }
+    if ($ready && $action === 'restore') {
+        if (!$isSuper) permDeny('comments.delete_any');
+        cqSetPostHidden($postId, $meId, false);
     }
     if ($ready && $action === 'delete_post') {
-        requireCan('topics.delete_any');
-        if ($ids = dcTree($pdo, $id, $postId)) {
-            dcPurge($pdo, 'post', $ids);
-            $pdo->exec('DELETE FROM community_posts WHERE id IN (' . implode(',', array_reverse($ids)) . ')');
-            cqRecountTopic($id);
-        }
+        if (!$isSuper) permDeny('comments.delete_any');
+        cqHardDeletePost($postId, $meId);
     }
     redirect('discussion.php?id=' . $id);
 }
 
 $posts = [];
 if ($ready) {
-    $st = $pdo->prepare('SELECT p.*, u.name AS author_name FROM community_posts p LEFT JOIN users u ON u.id = p.user_id WHERE p.topic_id = ? ORDER BY p.id');
+    $sql = $isSuper
+        ? 'SELECT p.*, u.name AS author_name FROM community_posts p LEFT JOIN users u ON u.id = p.user_id WHERE p.topic_id = ? ORDER BY p.id'
+        : "SELECT p.*, u.name AS author_name FROM community_posts p LEFT JOIN users u ON u.id = p.user_id WHERE p.topic_id = ? AND p.status = 'visible' AND p.is_active = 1 ORDER BY p.id";
+    $st = $pdo->prepare($sql);
     $st->execute([$id]);
     $posts = $st->fetchAll();
 }
@@ -101,8 +107,12 @@ include __DIR__ . '/partials_header.php';
   <p class="sub-meta"><strong><?= e($p['author_name'] ?? 'Deleted user') ?></strong> · #<?= $pid ?><?php if (!empty($p['parent_id'])): ?> · reply to <a href="#p<?= (int)$p['parent_id'] ?>">#<?= (int)$p['parent_id'] ?></a><?php endif; ?><?= $hidden ? ' · Hidden' : '' ?></p>
   <div class="sub-preview"><?= renderUserMarkdown((string)$p['body']) ?></div>
   <div style="display:flex;gap:8px;margin-top:8px;">
-    <?php dcButton($id, $hidden ? 'restore' : 'hide', $hidden ? 'Restore' : 'Hide', $pid);
-          if (can('topics.delete_any')) dcButton($id, 'delete_post', 'Delete with replies', $pid, 'Delete this reply and everything under it?', true); ?>
+    <?php if (!$hidden): ?>
+      <?php dcButton($id, 'hide', 'Hide / deactivate', $pid, 'Hide this reply? Only Super Admin will be able to see it.'); ?>
+    <?php elseif ($isSuper): ?>
+      <?php dcButton($id, 'restore', 'Restore', $pid); ?>
+    <?php endif; ?>
+    <?php if ($isSuper) dcButton($id, 'delete_post', 'Delete permanently with replies', $pid, 'Permanently delete this reply and everything under it? This cannot be undone.', true); ?>
   </div>
 </article>
 <?php endforeach; ?>

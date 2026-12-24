@@ -31,6 +31,13 @@ function settingDefaults(): array
         'api.jwt_ttl_minutes'             => [15, 'int'],
         'api.embed_enabled'               => [false, 'bool'],
         'api.feed_enabled'                => [false, 'bool'],
+        'home.show_hero'                  => [true, 'bool'],
+        'home.show_latest'                => [true, 'bool'],
+        'home.show_categories'            => [true, 'bool'],
+        'home.show_standards'             => [true, 'bool'],
+        'home.show_terminology'           => [true, 'bool'],
+        'home.show_tools'                 => [true, 'bool'],
+        'home.show_events'                => [true, 'bool'],
     ];
 }
 

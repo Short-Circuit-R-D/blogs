@@ -17,6 +17,7 @@ $__badges = [
     'topics'               => can('topics.moderate') ? $__safeCount("SELECT COUNT(*) FROM discussion_topics WHERE status = 'pending'") : 0,
     'article_submissions'  => can('articles.review') ? $__safeCount("SELECT COUNT(*) FROM article_revisions WHERE status = 'pending'") : 0,
     'category_suggestions' => can('categories.review_suggestions') ? $__safeCount("SELECT COUNT(*) FROM category_suggestions WHERE status = 'pending'") : 0,
+    'comments'             => (function_exists('isSuperAdminUser') && isSuperAdminUser(currentUserId())) ? $__safeCount('SELECT COUNT(*) FROM article_comments WHERE is_active = 0') : 0,
     'contacts'             => can('contacts.view') ? $__safeCount('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0') : 0,
     'article_taxonomy'     => can('articles.categorize') ? $__safeCount('SELECT COUNT(*) FROM articles a WHERE NOT EXISTS (SELECT 1 FROM article_categories x WHERE x.article_id = a.id)') : 0,
 ];
@@ -43,7 +44,8 @@ $__navGroups = [
         'label' => 'Review & Inbox',
         'items' => [
             ['show' => can('articles.review'), 'key' => 'article_submissions', 'href' => 'article_submissions', 'icon' => 'submissions', 'label' => 'Submissions', 'badge' => $__badges['article_submissions'], 'title' => 'New articles and edits waiting for review'],
-            ['show' => can('topics.moderate'), 'key' => 'topics', 'href' => 'topics', 'icon' => 'topics', 'label' => 'Community', 'badge' => $__badges['topics'], 'title' => 'Moderate user-submitted discussion topics'],
+            ['show' => can('topics.moderate') || can('comments.manage'), 'key' => 'topics', 'href' => 'topics', 'icon' => 'topics', 'label' => 'Community', 'badge' => $__badges['topics'], 'title' => 'Moderate user-submitted discussion topics and replies'],
+            ['show' => can('comments.manage') || (function_exists('isSuperAdminUser') && isSuperAdminUser(currentUserId())), 'key' => 'comments', 'href' => 'comments', 'icon' => 'topics', 'label' => 'Article Comments', 'badge' => $__badges['comments'], 'title' => 'Moderate article comments (hidden comments visible to Super Admin only)'],
             ['show' => can('categories.review_suggestions'), 'key' => 'category_suggestions', 'href' => 'category_suggestions', 'icon' => 'suggestions', 'label' => 'Cat. Suggestions', 'badge' => $__badges['category_suggestions'], 'title' => 'Review author category suggestions'],
             ['show' => can('contacts.view'), 'key' => 'contacts', 'href' => 'contacts', 'icon' => 'contacts', 'label' => 'Messages', 'badge' => $__badges['contacts'], 'title' => 'Unread contact form messages'],
         ],

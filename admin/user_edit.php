@@ -7,7 +7,7 @@ $id = isset($_GET['id']) ? (int)$_GET['id'] : (isset($_POST['id']) ? (int)$_POST
 requireCan($id ? 'users.update' : 'users.create');
 
 $me   = (int)currentUserId();
-$user = ['id' => 0, 'name' => '', 'email' => '', 'role' => 'client', 'is_preapproved' => 0, 'is_active' => 1, 'is_subscribed' => 1];
+$user = ['id' => 0, 'name' => '', 'email' => '', 'role' => 'user', 'is_preapproved' => 0, 'is_active' => 1, 'is_subscribed' => 1];
 
 if ($id) {
     $stmt = db()->prepare('SELECT * FROM users WHERE id = ?');
@@ -23,7 +23,7 @@ $isNew     = !$id;
 $isSelf    = $id && $id === $me;
 $canRoles  = can('users.assign_roles') && !$isSelf;
 $canPerms  = can('users.assign_permissions') && !$isSelf;
-$myRoleIds = $id ? rbacUserRoleIds($id) : [(int)(rbacRoleBySlug('client')['id'] ?? 0)];
+$myRoleIds = $id ? rbacUserRoleIds($id) : [(int)(rbacRoleBySlug('user')['id'] ?? 0)];
 
 $hasPreapproval = false;
 if ($id) {
@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $targetId = $id;
         } else {
-            $pdo->prepare("INSERT INTO users (name, email, role, is_preapproved, is_active, password_hash, is_subscribed, unsubscribe_token) VALUES (?,?,'client',0,?,?,0,?)")
+            $pdo->prepare("INSERT INTO users (name, email, role, is_preapproved, is_active, password_hash, is_subscribed, unsubscribe_token) VALUES (?,?,'user',0,?,?,0,?)")
                 ->execute([$user['name'], $user['email'], $user['is_active'], $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null, bin2hex(random_bytes(24))]);
             $targetId = (int)$pdo->lastInsertId();
         }

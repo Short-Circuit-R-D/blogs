@@ -31,9 +31,14 @@ $ogUrl = $pageCanonical ?? publicSiteUrl();
 $ogType = $pageOgType ?? 'website';
 $robots = $pageRobots ?? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
+$pageLang = currentLang();
+$pageDir  = isRtl() ? 'rtl' : 'ltr';
+$altLang  = $pageLang === 'ar' ? 'en' : 'ar';
+$altLangUrl = langSwitchUrl($altLang);
+$ogLocale = $pageLang === 'ar' ? 'ar_EG' : 'en_US';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= e($pageLang) ?>" dir="<?= e($pageDir) ?>">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -46,13 +51,14 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
 <meta name="author" content="Short Circuit Company">
 <meta name="description" content="<?= e($ogDescription) ?>">
 <link rel="canonical" href="<?= e($ogUrl) ?>">
-<link rel="alternate" hreflang="en" href="<?= e($ogUrl) ?>">
+<link rel="alternate" hreflang="en" href="<?= e(langSwitchUrl('en')) ?>">
+<link rel="alternate" hreflang="ar" href="<?= e(langSwitchUrl('ar')) ?>">
 <link rel="alternate" hreflang="x-default" href="<?= e($ogUrl) ?>">
 <link rel="sitemap" type="application/xml" title="Sitemap" href="<?= e(publicSiteUrl('sitemap.xml')) ?>">
 
 <meta property="og:type" content="<?= e($ogType) ?>">
 <meta property="og:site_name" content="Short Circuit Company">
-<meta property="og:locale" content="en_US">
+<meta property="og:locale" content="<?= e($ogLocale) ?>">
 <meta property="og:title" content="<?= e($ogTitle) ?>">
 <meta property="og:description" content="<?= e($ogDescription) ?>">
 <meta property="og:url" content="<?= e($ogUrl) ?>">
@@ -86,6 +92,12 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
 <link rel="stylesheet" href="<?= e($__css) ?>?v=<?= (int)@filemtime(__DIR__ . '/' . $__css) ?>">
 <?php endforeach; ?>
 <link rel="stylesheet" href="<?= e(appRootBase() . '/public/assets/css/sc-text-style.css') ?>">
+<link rel="stylesheet" href="assets/css/rtl.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/rtl.css') ?>">
+<?php if ($pageLang === 'ar'): ?>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<?php endif; ?>
 </head>
 <body>
 <header class="header">
@@ -102,53 +114,55 @@ $jsonLdNodes = is_array($pageJsonLd ?? null) ? $pageJsonLd : [];
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
-        <a href="articles"<?= in_array($navCurrent, ['articles.php', 'article.php'], true) ? ' class="active" aria-current="page"' : '' ?>>Articles</a>
+        <a href="articles"<?= in_array($navCurrent, ['articles.php', 'article.php'], true) ? ' class="active" aria-current="page"' : '' ?>><?= e(t('nav.articles')) ?></a>
         <?php if ($navTopicsOn): ?>
-          <a href="topics"<?= in_array($navCurrent, ['topics.php', 'topic.php', 'topic_new.php'], true) ? ' class="active" aria-current="page"' : '' ?>>Community</a>
+          <a href="topics"<?= in_array($navCurrent, ['topics.php', 'topic.php', 'topic_new.php'], true) ? ' class="active" aria-current="page"' : '' ?>><?= e(t('nav.community')) ?></a>
         <?php endif; ?>
-        <a href="search"<?= $navCurrent === 'search.php' ? ' class="active" aria-current="page"' : '' ?>>Search</a>
-        <a href="contact"<?= $navCurrent === 'contact.php' ? ' class="active" aria-current="page"' : '' ?>>Contact</a>
+        <a href="search"<?= $navCurrent === 'search.php' ? ' class="active" aria-current="page"' : '' ?>><?= e(t('nav.search')) ?></a>
+        <a href="contact"<?= $navCurrent === 'contact.php' ? ' class="active" aria-current="page"' : '' ?>><?= e(t('nav.contact')) ?></a>
         <?php if ($navCanWrite): ?>
           <a href="article_new" class="nav-link-write<?= $navCurrent === 'article_new.php' ? ' active' : '' ?>"<?= $navCurrent === 'article_new.php' ? ' aria-current="page"' : '' ?>>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-            Write
+            <?= e(t('nav.write')) ?>
           </a>
         <?php endif; ?>
         <?php if ($navCanModerate): ?>
-          <a href="moderate"<?= $navCurrent === 'moderate.php' ? ' class="active" aria-current="page"' : '' ?>>Moderate</a>
+          <a href="moderate"<?= $navCurrent === 'moderate.php' ? ' class="active" aria-current="page"' : '' ?>><?= e(t('nav.moderate')) ?></a>
         <?php endif; ?>
         <div class="mobile-nav-foot">
+          <a href="<?= e($altLangUrl) ?>" class="mobile-nav-btn mobile-nav-btn-ghost" title="<?= e(t('nav.switch_lang_title')) ?>"><?= e(t('nav.switch_lang')) ?></a>
           <?php if ($navIsAdmin): ?>
-            <a href="<?= e($navDashboardUrl) ?>" class="mobile-nav-btn mobile-nav-btn-red">View Dashboard</a>
+            <a href="<?= e($navDashboardUrl) ?>" class="mobile-nav-btn mobile-nav-btn-red"><?= e(t('nav.dashboard')) ?></a>
           <?php endif; ?>
           <?php if ($navUser): ?>
             <a href="account" class="mobile-nav-btn"><?= e($navUser['name']) ?></a>
-            <a href="logout" class="mobile-nav-btn mobile-nav-btn-ghost">Log out</a>
+            <a href="logout" class="mobile-nav-btn mobile-nav-btn-ghost"><?= e(t('nav.logout')) ?></a>
           <?php else: ?>
-            <a href="subscribe" class="mobile-nav-btn mobile-nav-btn-red">Subscribe Free</a>
-            <a href="login" class="mobile-nav-btn mobile-nav-btn-ghost">Log In</a>
+            <a href="subscribe" class="mobile-nav-btn mobile-nav-btn-red"><?= e(t('nav.subscribe_free')) ?></a>
+            <a href="login" class="mobile-nav-btn mobile-nav-btn-ghost"><?= e(t('nav.login')) ?></a>
           <?php endif; ?>
         </div>
       </nav>
     </div>
     <div class="header-right">
+      <a href="<?= e($altLangUrl) ?>" class="lang-switch-btn" title="<?= e(t('nav.switch_lang_title')) ?>" aria-label="<?= e(t('nav.switch_lang_title')) ?>"><?= e(t('nav.switch_lang')) ?></a>
       <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle color theme" title="Toggle dark / light mode">
         <svg class="theme-ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <svg class="theme-ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        <span class="theme-label-dark">Dark</span>
-        <span class="theme-label-light">Light</span>
+        <span class="theme-label-dark"><?= e(t('nav.dark')) ?></span>
+        <span class="theme-label-light"><?= e(t('nav.light')) ?></span>
       </button>
       <?php if ($navIsAdmin): ?>
-        <a class="nav-cta" href="<?= e($navDashboardUrl) ?>">View Dashboard</a>
+        <a class="nav-cta" href="<?= e($navDashboardUrl) ?>"><?= e(t('nav.dashboard')) ?></a>
       <?php endif; ?>
       <?php if ($navUser): ?>
-        <a class="nav-account nav-account-user<?= $navCurrent === 'account.php' ? ' active' : '' ?>" href="account" title="<?= e($navUser['name']) ?> — My Account"<?= $navCurrent === 'account.php' ? ' aria-current="page"' : '' ?>>
+        <a class="nav-account nav-account-user<?= $navCurrent === 'account.php' ? ' active' : '' ?>" href="account" title="<?= e($navUser['name']) ?> — <?= e(t('nav.my_account')) ?>"<?= $navCurrent === 'account.php' ? ' aria-current="page"' : '' ?>>
           <span class="nav-avatar" aria-hidden="true"><?= e($navInitial) ?></span>
           <span class="nav-account-name"><?= e($navUser['name']) ?></span>
         </a>
       <?php else: ?>
-        <a class="nav-account<?= in_array($navCurrent, ['login.php', 'sc-login.php'], true) ? ' active' : '' ?>" href="login">Log In</a>
-        <a class="nav-cta<?= $navCurrent === 'subscribe.php' ? ' active' : '' ?>" href="subscribe">Subscribe</a>
+        <a class="nav-account<?= in_array($navCurrent, ['login.php', 'sc-login.php'], true) ? ' active' : '' ?>" href="login"><?= e(t('nav.login')) ?></a>
+        <a class="nav-cta<?= $navCurrent === 'subscribe.php' ? ' active' : '' ?>" href="subscribe"><?= e(t('nav.subscribe')) ?></a>
       <?php endif; ?>
     </div>
   </div>

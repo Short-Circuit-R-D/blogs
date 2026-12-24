@@ -293,7 +293,7 @@ function rbacSetUserRoles(int $actorId, int $targetId, array $roleIds): array
         if ($keep) $final[] = $rid;
     }
     if (!$final) {
-        $client = rbacRoleBySlug('client');
+        $client = rbacRoleBySlug('user');
         if ($client) $final[] = (int)$client['id'];
     }
 

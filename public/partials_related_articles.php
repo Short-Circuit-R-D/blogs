@@ -22,9 +22,9 @@ $rtl = !empty($articleIsRtl);
         <img class="related-thumb" src="<?= e(mediaSrc($thumb)) ?>" alt="" loading="lazy" width="96" height="64">
         <?php endif; ?>
         <span class="related-text">
-          <?php if (!empty($r['tag'])): ?><span class="related-tag"><?= e($r['tag']) ?></span><?php endif; ?>
-          <strong class="related-title"><?= e($r['title']) ?></strong>
-          <?php if (!empty($r['excerpt'])): ?><span class="related-excerpt"><?= e($r['excerpt']) ?></span><?php endif; ?>
+          <?php if (!empty($r['tag'])): ?><span class="related-tag"><?= e(localizedField($r, 'tag')) ?></span><?php endif; ?>
+          <strong class="related-title"><?= e(localizedField($r, 'title')) ?></strong>
+          <?php if (!empty($r['excerpt'])): ?><span class="related-excerpt"><?= e(localizedField($r, 'excerpt')) ?></span><?php endif; ?>
         </span>
         <span class="related-arrow" aria-hidden="true"><?= $rtl ? '←' : '→' ?></span>
       </a>

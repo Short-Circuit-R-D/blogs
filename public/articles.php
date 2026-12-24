@@ -48,15 +48,15 @@ $pageJsonLd = [[
     'url' => $pageCanonical,
     'description' => $pageDescription,
     'isPartOf' => ['@id' => publicSiteUrl() . '#website'],
-    'inLanguage' => 'en',
+    'inLanguage' => currentLang(),
 ]];
 include __DIR__ . '/partials_header.php';
 ?>
 
 <div class="wrap hero" style="padding-bottom:0;">
-  <p class="eyebrow">SC Lighting Standards</p>
-  <h1 class="headline">All <span style="color:var(--sc-red);">Articles</span></h1>
-  <p class="sub">Every lighting parameter, standard breakdown, and design guide in one place — searchable, and growing. Follow a topic's bell to get emailed when a new one on it goes live.</p>
+  <p class="eyebrow"><?= e(t('articles.eyebrow')) ?></p>
+  <h1 class="headline"><?= e(t('articles.headline_1')) ?> <span style="color:var(--sc-red);"><?= e(t('articles.headline_2')) ?></span></h1>
+  <p class="sub"><?= e(t('articles.sub')) ?></p>
   <div class="divider"></div>
 </div>
 
@@ -68,10 +68,10 @@ include __DIR__ . '/partials_header.php';
       <?php if ($category !== ''): ?><input type="hidden" name="category" value="<?= e($category) ?>"><?php endif; ?>
       <div class="search-input-pill">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search by title, category or any word in the article…" autofocus>
+        <input type="search" name="q" value="<?= e($q) ?>" placeholder="<?= e(t('articles.search_ph')) ?>" autofocus>
         <?php if ($q !== ''): ?><a class="search-clear-x" href="<?= e('articles' . ($topic !== '' || $category !== '' ? '?' . http_build_query(array_filter(['topic' => $topic, 'category' => $category])) : '')) ?>" title="Clear search">✕</a><?php endif; ?>
       </div>
-      <button type="submit" class="search-submit-btn">Search</button>
+      <button type="submit" class="search-submit-btn"><?= e(t('home.search_btn')) ?></button>
     </form>
 
     <?php
@@ -87,13 +87,13 @@ include __DIR__ . '/partials_header.php';
       <?= $q !== '' ? ' for "' . e($q) . '"' : '' ?>
       <?= $category !== '' && $categoryName !== '' ? ' in category <strong>' . e($categoryName) . '</strong>' : '' ?>
       <?= $topic !== '' ? ' in topic <strong>' . e($topic) . '</strong>' : '' ?>
-      <a class="clear-search" href="articles">Clear all filters</a>
+      <a class="clear-search" href="articles"><?= e(t('articles.clear_all')) ?></a>
     </p>
   <?php endif; ?>
 
   <div class="article-grid" id="articlesGrid">
     <?php foreach ($result['rows'] as $a): include __DIR__ . '/partials_article_card.php'; endforeach; ?>
-    <?php if (!$result['rows']): ?><p class="empty-note">No articles matched. <a href="articles">Clear the search</a> to see everything.</p><?php endif; ?>
+    <?php if (!$result['rows']): ?><p class="empty-note"><?= e(t('articles.no_match')) ?> <a href="articles"><?= e(t('articles.clear_search')) ?></a> <?= e(t('articles.to_see_all')) ?></p><?php endif; ?>
   </div>
 
   <?php if ($result['rows'] && $hasMore): ?>
@@ -104,10 +104,10 @@ include __DIR__ . '/partials_header.php';
        data-topic="<?= e($topic) ?>"
        data-category="<?= e($category) ?>">
     <div class="infinite-spinner" aria-hidden="true"></div>
-    <p>Loading more articles…</p>
+    <p><?= e(t('articles.loading')) ?></p>
   </div>
   <?php elseif ($result['rows']): ?>
-  <p class="infinite-status infinite-end">You've reached the end.</p>
+  <p class="infinite-status infinite-end"><?= e(t('articles.end')) ?></p>
   <?php endif; ?>
 </div>
 

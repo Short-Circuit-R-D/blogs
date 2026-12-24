@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
-requireCan('articles.update_any');
+if (!can('articles.manage_images') && !can('articles.update_any')) {
+    permDeny('articles.manage_images');
+}
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $stmt = db()->prepare('SELECT id, title, image_url, article_cover_url FROM articles WHERE id = ?');

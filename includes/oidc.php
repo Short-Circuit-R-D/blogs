@@ -423,7 +423,7 @@ function oidcIdentity(array $claims, array $userinfo = []): array
 /* ------------------------------------------------------------------ people and roles */
 
 /**
- * Find the person by e-mail or create them, as a plain Client (the existing database trigger gives the matching role).
+ * Find the person by e-mail or create them, as a plain User (the existing database trigger gives the matching role).
  * @return array{ok:bool,error:string,user?:array,created?:bool}
  */
 function oidcFindOrCreateUser(array $id, array $cfg): array
@@ -454,24 +454,24 @@ function oidcFindOrCreateUser(array $id, array $cfg): array
     $token = bin2hex(random_bytes(24));
     try {
         $pdo->prepare('INSERT INTO users (name, email, role, password_hash, is_subscribed, unsubscribe_token, email_verified_at, last_login_at)
-                       VALUES (?,?,\'client\',NULL,0,?,?,NOW())')
+                       VALUES (?,?,\'user\',NULL,0,?,?,NOW())')
             ->execute([$id['name'], $email, $token, $verified ? date('Y-m-d H:i:s') : null]);
     } catch (Throwable $e) {
         try {
-            $pdo->prepare('INSERT INTO users (name, email, role, password_hash, is_subscribed, unsubscribe_token) VALUES (?,?,\'client\',NULL,0,?)')
+            $pdo->prepare('INSERT INTO users (name, email, role, password_hash, is_subscribed, unsubscribe_token) VALUES (?,?,\'user\',NULL,0,?)')
                 ->execute([$id['name'], $email, $token]);
         } catch (Throwable $e2) {
             return ['ok' => false, 'error' => 'Your account could not be created. Please contact a Short Circuit admin.'];
         }
     }
     $newId = (int)$pdo->lastInsertId();
-    // The trigger trg_users_default_role normally adds the Client role; make sure someone is never left without any role.
+    // The trigger trg_users_default_role normally adds the User role; make sure someone is never left without any role.
     $has = $pdo->prepare('SELECT COUNT(*) FROM user_roles WHERE user_id = ?');
     $has->execute([$newId]);
     if ((int)$has->fetchColumn() === 0) {
-        $pdo->prepare("INSERT IGNORE INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug = 'client'")->execute([$newId]);
+        $pdo->prepare("INSERT IGNORE INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug = 'user'")->execute([$newId]);
     }
-    return ['ok' => true, 'error' => '', 'user' => ['id' => $newId, 'name' => $id['name'], 'email' => $email, 'role' => 'client', 'is_active' => 1], 'created' => true];
+    return ['ok' => true, 'error' => '', 'user' => ['id' => $newId, 'name' => $id['name'], 'email' => $email, 'role' => 'user', 'is_active' => 1], 'created' => true];
 }
 
 /** Optional: people whose e-mail domain is in OIDC_EMPLOYEE_DOMAINS become SC employees, exactly like the existing company login does. */
@@ -480,7 +480,7 @@ function oidcMarkEmployee(int $userId, string $email, array $cfg): bool
     $domain = strtolower(substr(strrchr($email, '@'), 1));
     if (!$cfg['employee_domains'] || !in_array($domain, $cfg['employee_domains'], true)) return false;
     $pdo = db();
-    $pdo->prepare("UPDATE users SET role = 'employee' WHERE id = ? AND role = 'client'")->execute([$userId]);
+    $pdo->prepare("UPDATE users SET role = 'employee' WHERE id = ? AND role = 'user'")->execute([$userId]);
     $pdo->prepare("INSERT IGNORE INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug = 'employee'")->execute([$userId]);
     return true;
 }

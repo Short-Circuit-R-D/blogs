@@ -29,7 +29,11 @@ foreach ($allArticles as $i => $row) $positions[(int)$row['id']] = $i + 1;
 $canPublish = can('articles.publish');
 $canCreate  = can('articles.create');
 $canDelete  = can('articles.delete_any');
-$canEditor  = can('articles.create') || can('articles.update_own') || can('articles.update_any');
+$canEditAny = can('articles.update_any');
+$canEditOwn = can('articles.update_own');
+$canImages  = can('articles.manage_images') || $canEditAny;
+$canEditor  = can('articles.create') || $canEditOwn || $canEditAny;
+$meUserId   = (int)currentUserId();
 $csrf       = csrfToken();
 
 $pageTitle = 'Articles';
@@ -77,6 +81,8 @@ include __DIR__ . '/partials_header.php';
           $id      = (int)$a['id'];
           $u       = (string)($a['uuid'] ?? '');
           $isLive  = !empty($a['is_published']);
+          $canEditRow = $canEditAny || ($canEditOwn && isset($a['author_user_id']) && (int)$a['author_user_id'] === $meUserId);
+          $hasAr   = trim((string)($a['title_ar'] ?? '')) !== '' && trim((string)($a['excerpt_ar'] ?? '')) !== '';
           $thumb   = !empty($a['image_url']) ? mediaSrc($a['image_url']) : '';
           $editorUrl = 'art/?' . ($u !== '' ? 'article=' . rawurlencode($u) : 'article_id=' . $id);
           $publicUrl = !empty($a['slug']) ? '../article/' . rawurlencode((string)$a['slug']) : '../';
@@ -104,9 +110,14 @@ include __DIR__ . '/partials_header.php';
               <div class="article-thumb-fallback" title="No cover image uploaded"><?= adminIcon('image', 16) ?></div>
             <?php endif; ?>
             <div class="article-meta">
-              <a href="article/<?= $id ?>" class="article-title" title="Edit article details"><?= e($a['title']) ?></a>
+              <?php if ($canEditRow): ?>
+                <a href="article/<?= $id ?>" class="article-title" title="Edit article details"><?= e($a['title']) ?></a>
+              <?php else: ?>
+                <span class="article-title"><?= e($a['title']) ?></span>
+              <?php endif; ?>
               <div class="article-submeta">
                 <code><?= e($a['slug']) ?></code>
+                <span class="pill" style="font-size:10px;padding:1px 6px;<?= $hasAr ? 'background:#e8f7ee;color:#146c43;' : 'background:#fff3cd;color:#856404;' ?>" title="<?= $hasAr ? 'English & Arabic ready' : 'Missing Arabic version' ?>"><?= $hasAr ? 'EN · AR' : 'EN only' ?></span>
                 <?php if ($u !== ''): ?>
                   <button type="button" class="uuid-copy-btn" data-copy="<?= e($u) ?>" title="Copy UUID: <?= e($u) ?>">
                     <?= adminIcon('copy', 11) ?> <?= e(substr($u, 0, 8)) ?>
@@ -141,17 +152,21 @@ include __DIR__ . '/partials_header.php';
           <?php endif; ?>
         </td>
         <td class="row-actions">
-          <a href="article/<?= $id ?>" class="action-btn" title="Edit title, slug, excerpt, science fields &amp; related articles">
-            <?= adminIcon('edit', 14) ?> Details
-          </a>
-          <?php if ($canEditor): ?>
+          <?php if ($canEditRow): ?>
+            <a href="article/<?= $id ?>" class="action-btn" title="Edit title, slug, excerpt, science fields &amp; related articles">
+              <?= adminIcon('edit', 14) ?> Details
+            </a>
+          <?php endif; ?>
+          <?php if ($canEditor && $canEditRow): ?>
             <a href="<?= e($editorUrl) ?>" class="action-btn action-btn-primary" title="Write or edit the article body in Article Creator">
               <?= adminIcon('editor', 14) ?> Content
             </a>
           <?php endif; ?>
-          <a href="article_images.php?id=<?= $id ?>" class="action-btn action-btn-icon" title="Upload main image &amp; cover" aria-label="Upload images for <?= e($a['title']) ?>">
-            <?= adminIcon('image', 14) ?>
-          </a>
+          <?php if ($canImages): ?>
+            <a href="article_images.php?id=<?= $id ?>" class="action-btn<?= !$canEditRow ? ' action-btn-primary' : ' action-btn-icon' ?>" title="Upload main image &amp; cover" aria-label="Upload images for <?= e($a['title']) ?>">
+              <?= adminIcon('image', 14) ?><?= !$canEditRow ? ' Images' : '' ?>
+            </a>
+          <?php endif; ?>
           <a href="<?= e($publicUrl) ?>" class="action-btn action-btn-icon js-view-live-link" target="_blank" rel="noopener" title="Open on live site" aria-label="View <?= e($a['title']) ?> on live site"<?= $isLive ? '' : ' hidden' ?>>
             <?= adminIcon('external', 14) ?>
           </a>

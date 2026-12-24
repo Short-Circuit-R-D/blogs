@@ -75,7 +75,7 @@ function userCanSubmitArticles(array $user): bool
     if (!ccColumnExists('role_permissions', 'can_post_articles') || !ccTableExists('article_submissions')) return false;
     try {
         $stmt = db()->prepare('SELECT can_post_articles FROM role_permissions WHERE role = ?');
-        $stmt->execute([$user['role'] ?? 'client']);
+        $stmt->execute([$user['role'] ?? 'user']);
         return (int)$stmt->fetchColumn() === 1;
     } catch (Throwable $e) {
         return false;

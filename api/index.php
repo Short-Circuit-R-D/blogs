@@ -315,7 +315,7 @@ function apiV1Normalize(string $resource, array &$data, int $id, array $body): v
             $password = localAccountsEnabled() ? (string)($body['password'] ?? '') : '';
             $data['password_hash'] = $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null;
             if (!isset($data['role'])) {
-                $data['role'] = 'client';
+                $data['role'] = 'user';
             }
         } elseif (localAccountsEnabled() && isset($body['password']) && $body['password'] !== '') {
             if (strlen((string)$body['password']) < 8) {

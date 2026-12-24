@@ -842,7 +842,7 @@ function apiOpenApiComponents(): array
                 'name' => 'role',
                 'in' => 'path',
                 'required' => true,
-                'schema' => ['type' => 'string', 'enum' => ['client', 'employee', 'leader', 'admin']],
+                'schema' => ['type' => 'string', 'enum' => ['user', 'employee', 'leader', 'admin']],
             ],
             'Page' => [
                 'name' => 'page',
@@ -1163,7 +1163,7 @@ function apiOpenApiComponents(): array
                     'name' => ['type' => 'string', 'maxLength' => 120],
                     'email' => ['type' => 'string', 'format' => 'email', 'maxLength' => 190],
                     'password' => ['type' => 'string', 'format' => 'password', 'minLength' => 8, 'description' => 'Write-only. Never returned. Min 8 characters on update.'],
-                    'role' => ['type' => 'string', 'enum' => ['client', 'employee', 'leader', 'admin'], 'default' => 'client'],
+                    'role' => ['type' => 'string', 'enum' => ['user', 'employee', 'leader', 'admin'], 'default' => 'user'],
                     'is_preapproved' => oasFlag('Skip topic moderation when posting.'),
                     'is_active' => oasFlag('Account can sign in.'),
                     'phone' => ['type' => 'string', 'maxLength' => 40, 'nullable' => true],
@@ -1179,7 +1179,7 @@ function apiOpenApiComponents(): array
                     'id' => ['type' => 'integer'],
                     'name' => ['type' => 'string'],
                     'email' => ['type' => 'string', 'format' => 'email'],
-                    'role' => ['type' => 'string', 'enum' => ['client', 'employee', 'leader', 'admin']],
+                    'role' => ['type' => 'string', 'enum' => ['user', 'employee', 'leader', 'admin']],
                     'is_preapproved' => ['type' => 'integer', 'enum' => [0, 1]],
                     'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
                     'phone' => ['type' => 'string', 'nullable' => true],
@@ -1229,7 +1229,7 @@ function apiOpenApiComponents(): array
                     [
                         'type' => 'object',
                         'properties' => [
-                            'role' => ['type' => 'string', 'enum' => ['client', 'employee', 'leader', 'admin']],
+                            'role' => ['type' => 'string', 'enum' => ['user', 'employee', 'leader', 'admin']],
                             'updated_at' => $dt,
                         ],
                     ],

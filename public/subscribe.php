@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $token = bin2hex(random_bytes(24));
                 $stmt = db()->prepare(
                     'INSERT INTO users (name, email, phone, profession, profession_other, company, role, password_hash, is_subscribed, unsubscribe_token)
-                     VALUES (?,?,?,?,?,?,\'client\',?,1,?)'
+                     VALUES (?,?,?,?,?,?,\'user\',?,1,?)'
                 );
                 $stmt->execute([
                     $name, $email, $phone,

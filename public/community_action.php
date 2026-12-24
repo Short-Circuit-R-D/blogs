@@ -94,8 +94,14 @@ switch ($action) {
     case 'hide':
     case 'restore':
         $r = cqSetPostHidden($postId, $uid, $action === 'hide');
-        $r['flash'] = $r['ok'] ? ($action === 'hide' ? 'Post removed.' : 'Post restored.') : null;
+        $r['flash'] = $r['ok'] ? ($action === 'hide' ? 'Comment deleted.' : 'Comment restored.') : null;
         cqRespond($wantsJson, $r, $r['ok'] ? 200 : 403, $back . '#post-' . $postId);
+        break;
+
+    case 'hard_delete':
+        $r = cqHardDeletePost($postId, $uid);
+        $r['flash'] = $r['ok'] ? 'Comment permanently deleted.' : null;
+        cqRespond($wantsJson, $r, $r['ok'] ? 200 : 403, $back . '#answers');
         break;
 
     case 'lock':

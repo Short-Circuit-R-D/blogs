@@ -150,9 +150,14 @@ function cqCan(?int $uid, string $slug): bool
     return $uid !== null && $uid > 0 && userCan($uid, $slug);
 }
 
+function cqIsSuper(?int $uid): bool
+{
+    return isSuperAdminUser($uid);
+}
+
 function cqIsMod(?int $uid): bool
 {
-    return cqCan($uid, 'community.moderate_posts');
+    return cqIsSuper($uid) || cqCan($uid, 'community.moderate_posts') || cqCan($uid, 'comments.manage');
 }
 
 function cqNormalizeBody(string $s): string
@@ -380,29 +385,61 @@ function cqSetPostHidden(int $postId, int $uid, bool $hide): array
     $fail = static fn(string $m): array => ['ok' => false, 'error' => $m];
     $post = cqPostById($postId);
     if (!$post) return $fail('Post not found.');
+    $isSuper = cqIsSuper($uid);
     $mod = cqIsMod($uid);
-    $own = (int)$post['user_id'] === $uid && cqCan($uid, 'community.answer');
+    $own = (int)$post['user_id'] === $uid && (cqCan($uid, 'community.answer') || cqCan($uid, 'comments.delete_own'));
     if ($hide) {
         if (!$mod && !$own) return $fail('You can only remove your own posts.');
         if (!$mod) {
             $t = cqTopicById((int)$post['topic_id']);
             if ($t && !empty($t['is_locked'])) return $fail('This question is locked.');
         }
-    } elseif (!$mod) {
-        return $fail('Only a moderator can restore a post.');
+    } elseif (!$isSuper) {
+        return $fail('Only a Super Admin can restore a deleted post.');
     }
     $actor = $uid;
     $name = db()->prepare('SELECT name FROM users WHERE id = ?');
     $name->execute([$uid]);
     $label = (string)($name->fetchColumn() ?: 'User ' . $actor);
+    $reason = $isSuper ? 'super_admin' : ($own && !$mod ? 'user' : 'moderator');
 
     if ($hide) {
-        db()->prepare("UPDATE community_posts SET status = 'hidden', is_accepted = 0, hidden_by = ?, hidden_at = NOW() WHERE id = ?")
-            ->execute([mb_substr($label . ($mod ? ' (moderator)' : ''), 0, 120), $postId]);
+        db()->prepare("UPDATE community_posts SET status = 'hidden', is_active = 0, is_accepted = 0, hidden_by = ?, hidden_at = NOW(), deleted_by = ?, deleted_reason = ? WHERE id = ?")
+            ->execute([mb_substr($label . ($isSuper ? ' (super admin)' : ($mod ? ' (moderator)' : '')), 0, 120), $actor, $reason, $postId]);
     } else {
-        db()->prepare("UPDATE community_posts SET status = 'visible', hidden_by = NULL, hidden_at = NULL WHERE id = ?")->execute([$postId]);
+        db()->prepare("UPDATE community_posts SET status = 'visible', is_active = 1, hidden_by = NULL, hidden_at = NULL, deleted_by = NULL, deleted_reason = NULL WHERE id = ?")->execute([$postId]);
     }
     cqRecountTopic((int)$post['topic_id']);
+    return ['ok' => true, 'error' => null];
+}
+
+/** Permanently delete a community post and all replies beneath it. Super Admin ONLY. */
+function cqHardDeletePost(int $postId, int $uid): array
+{
+    if (!cqIsSuper($uid)) {
+        return ['ok' => false, 'error' => 'Only a Super Admin can permanently delete comments.'];
+    }
+    $post = cqPostById($postId);
+    if (!$post) return ['ok' => false, 'error' => 'Post not found.'];
+    $topicId = (int)$post['topic_id'];
+    $pdo = db();
+    $st = $pdo->prepare('SELECT id, parent_id FROM community_posts WHERE topic_id = ?');
+    $st->execute([$topicId]);
+    $all = $st->fetchAll();
+    $ids = [$postId];
+    for ($i = 0; $i < count($ids); $i++) {
+        foreach ($all as $p) {
+            if ((int)$p['parent_id'] === $ids[$i] && !in_array((int)$p['id'], $ids, true)) {
+                $ids[] = (int)$p['id'];
+            }
+        }
+    }
+    $in = implode(',', array_map('intval', $ids));
+    foreach (['community_reactions', 'community_votes'] as $t) {
+        try { $pdo->exec("DELETE FROM $t WHERE target_type = 'post' AND target_id IN ($in)"); } catch (Throwable $e) {}
+    }
+    $pdo->exec('DELETE FROM community_posts WHERE id IN (' . implode(',', array_reverse($ids)) . ')');
+    cqRecountTopic($topicId);
     return ['ok' => true, 'error' => null];
 }
 
@@ -424,7 +461,7 @@ function cqSetLocked(int $topicId, int $uid, bool $lock): array
  * Each answer gets 'replies' = flat list in reading order, every reply with 'depth' (1 = reply to the answer) and 'reply_to' (name).
  * Hidden posts are dropped, except that a hidden post with visible replies under it stays as a "removed" stub, and moderators see everything.
  */
-function cqThread(int $topicId, bool $isMod, string $answerSort = 'oldest'): array
+function cqThread(int $topicId, bool $isSuper, string $answerSort = 'oldest'): array
 {
     if (!cqReady()) return [];
     $st = db()->prepare(
@@ -444,7 +481,7 @@ function cqThread(int $topicId, bool $isMod, string $answerSort = 'oldest'): arr
     $keeps = [];
     $subtreeVisible = function (int $id) use (&$subtreeVisible, &$keeps, $all, $children): bool {
         if (isset($keeps[$id])) return $keeps[$id];
-        $alive = $all[$id]['status'] === 'visible';
+        $alive = $all[$id]['status'] === 'visible' && (int)($all[$id]['is_active'] ?? 1) === 1;
         foreach ($children[$id] ?? [] as $c) { if ($subtreeVisible($c)) $alive = true; }
         return $keeps[$id] = $alive;
     };
@@ -452,13 +489,21 @@ function cqThread(int $topicId, bool $isMod, string $answerSort = 'oldest'): arr
     $answers = [];
     foreach ($all as $id => $p) {
         if ($p['kind'] !== 'answer') continue;
-        if (!$isMod && !$subtreeVisible($id)) continue;
+        if (!$isSuper && !$subtreeVisible($id)) continue;
+        if (!$isSuper && ($p['status'] !== 'visible' || (int)($p['is_active'] ?? 1) !== 1)) {
+            $p['body'] = '';
+            $p['author_name'] = '';
+        }
         $p['replies'] = [];
-        $walk = function (int $parentId) use (&$walk, &$p, $all, $children, $isMod, $subtreeVisible): void {
+        $walk = function (int $parentId) use (&$walk, &$p, $all, $children, $isSuper, $subtreeVisible): void {
             foreach ($children[$parentId] ?? [] as $cid) {
                 $c = $all[$cid];
-                if (!$isMod && !$subtreeVisible($cid)) continue;
-                $c['reply_to'] = $all[$parentId]['author_name'] ?? '';
+                if (!$isSuper && !$subtreeVisible($cid)) continue;
+                $c['reply_to'] = (!$isSuper && ($all[$parentId]['status'] !== 'visible' || (int)($all[$parentId]['is_active'] ?? 1) !== 1)) ? '' : ($all[$parentId]['author_name'] ?? '');
+                if (!$isSuper && ($c['status'] !== 'visible' || (int)($c['is_active'] ?? 1) !== 1)) {
+                    $c['body'] = '';
+                    $c['author_name'] = '';
+                }
                 $p['replies'][] = $c;
                 $walk($cid);
             }
