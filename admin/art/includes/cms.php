@@ -60,8 +60,8 @@ function sc_edit_denied_message(array $article): string
 function sc_cms_article_by_file(string $filename): ?array
 {
     $rel = sc_article_relative_path($filename);
-    $stmt = db()->prepare('SELECT id, uuid, slug, title, markdown_path, author_user_id, is_published FROM articles WHERE markdown_path = ? LIMIT 1');
-    $stmt->execute([$rel]);
+    $stmt = db()->prepare('SELECT id, uuid, slug, title, title_ar, markdown_path, markdown_path_ar, author_user_id, is_published FROM articles WHERE markdown_path = ? OR markdown_path_ar = ? LIMIT 1');
+    $stmt->execute([$rel, $rel]);
     return $stmt->fetch() ?: null;
 }
 
@@ -107,7 +107,7 @@ function sc_article_relative_path(string $filename): string
 
 function sc_cms_article(int $id): ?array
 {
-    $stmt = db()->prepare('SELECT id, uuid, slug, title, tag, excerpt, markdown_path, author_user_id, is_published FROM articles WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, uuid, slug, title, title_ar, tag, tag_ar, excerpt, excerpt_ar, markdown_path, markdown_path_ar, author_user_id, is_published FROM articles WHERE id = ?');
     $stmt->execute([$id]);
     return $stmt->fetch() ?: null;
 }
@@ -123,7 +123,7 @@ function sc_cms_article_by_uuid(string $uuid): ?array
     if (!isUuid($uuid) || !articleUuidColumnExists()) {
         return null;
     }
-    $stmt = db()->prepare('SELECT id, uuid, slug, title, tag, excerpt, markdown_path, author_user_id, is_published FROM articles WHERE uuid = ?');
+    $stmt = db()->prepare('SELECT id, uuid, slug, title, title_ar, tag, tag_ar, excerpt, excerpt_ar, markdown_path, markdown_path_ar, author_user_id, is_published FROM articles WHERE uuid = ?');
     $stmt->execute([$uuid]);
     return $stmt->fetch() ?: null;
 }
@@ -170,7 +170,7 @@ function sc_md_excerpt(string $md, int $max = 280): string
 /** The fields the Details panel edits, as JSON-ready data. */
 function sc_article_meta(array $a): array
 {
-    $full = db()->prepare('SELECT id, uuid, slug, title, tag, excerpt, markdown_path, is_published FROM articles WHERE id = ?');
+    $full = db()->prepare('SELECT id, uuid, slug, title, title_ar, tag, tag_ar, excerpt, excerpt_ar, markdown_path, markdown_path_ar, is_published FROM articles WHERE id = ?');
     $full->execute([(int)$a['id']]);
     $r = $full->fetch() ?: $a;
     require_once __DIR__ . '/../../../includes/taxonomy.php';
@@ -185,15 +185,20 @@ function sc_article_meta(array $a): array
         }
     }
     return [
-        'categories'     => $cats,
-        'max_categories' => settingInt('categories.max_per_article', 1),
-        'article_id'   => (int)$r['id'],
-        'uuid'         => (string)($r['uuid'] ?? ''),
-        'slug'         => (string)$r['slug'],
-        'title'        => (string)$r['title'],
-        'tag'          => (string)($r['tag'] ?? ''),
-        'excerpt'      => (string)($r['excerpt'] ?? ''),
-        'is_published' => (int)$r['is_published'],
-        'can_publish'  => can('articles.publish'),
+        'categories'       => $cats,
+        'max_categories'   => settingInt('categories.max_per_article', 1),
+        'article_id'       => (int)$r['id'],
+        'uuid'             => (string)($r['uuid'] ?? ''),
+        'slug'             => (string)$r['slug'],
+        'title'            => (string)$r['title'],
+        'title_ar'         => (string)($r['title_ar'] ?? ''),
+        'tag'              => (string)($r['tag'] ?? ''),
+        'tag_ar'           => (string)($r['tag_ar'] ?? ''),
+        'excerpt'          => (string)($r['excerpt'] ?? ''),
+        'excerpt_ar'       => (string)($r['excerpt_ar'] ?? ''),
+        'markdown_path'    => (string)($r['markdown_path'] ?? ''),
+        'markdown_path_ar' => (string)($r['markdown_path_ar'] ?? ''),
+        'is_published'     => (int)$r['is_published'],
+        'can_publish'      => can('articles.publish'),
     ];
 }

@@ -1661,8 +1661,12 @@ function scCsrfHeaders(extra) {
         state.blocks = [];
         state.currentFile = null;
         state.dirty = false;
+        state.direction = window.SC_ARTICLE_LANG === 'ar' ? 'rtl' : 'ltr';
         $filenameInput.value = filename.replace(/\.md$/i, '');
         render();
+        if (window.SC_ARTICLE_LANG === 'ar') {
+          toast('No Arabic version yet — write, paste or import it here, then click Save.');
+        }
         return;
       }
       if (!res.ok || data.error) throw new Error(data.error || 'Could not load article');
@@ -1670,8 +1674,10 @@ function scCsrfHeaders(extra) {
       state.currentFile = data.filename;
       state.dirty = false;
       state.importMeta = null;
+      if (data.lang) window.SC_ARTICLE_LANG = data.lang;
+      if (window.SC_ARTICLE_LANG === 'ar') state.direction = 'rtl';
       if (data.article_id) {
-        if (window.SC_ARTICLE_ID !== data.article_id) bindArticle({ article_id: data.article_id, uuid: data.article_uuid || '' });
+        if (window.SC_ARTICLE_ID !== data.article_id) bindArticle({ article_id: data.article_id, uuid: data.article_uuid || '' }, data.lang);
       } else {
         unbindArticle();   // a loose file must never inherit the previous article's id (Save would overwrite that article)
       }
@@ -1700,6 +1706,7 @@ function scCsrfHeaders(extra) {
           filename: name,
           content,
           article_id: window.SC_ARTICLE_ID || null,
+          lang: window.SC_ARTICLE_LANG || 'en',
           meta: window.SC_ARTICLE_ID ? null : state.importMeta,
         }),
       });
@@ -1709,14 +1716,14 @@ function scCsrfHeaders(extra) {
       state.dirty = false;
       if (writer) { try { localStorage.removeItem(writer.key); } catch (_) {} window.onbeforeunload = null; }
       $filenameInput.value = data.filename.replace(/\.md$/i, '');
-      if (data.article) bindArticle(data.article);
+      if (data.article) bindArticle(data.article, data.lang || window.SC_ARTICLE_LANG);
       refreshFileList();
       if (data.created) {
         state.importMeta = null;
         toast('Saved as a draft article. Set its title, tag and excerpt, then publish.');
         openDetailsModal();
       } else {
-        toast('Saved as ' + data.filename);
+        toast('Saved (' + String(data.lang || window.SC_ARTICLE_LANG || 'en').toUpperCase() + ') as ' + data.filename);
       }
     } catch (err) {
       toast(err.message || 'Save failed', true);
@@ -1726,11 +1733,13 @@ function scCsrfHeaders(extra) {
   /* ---------------------------------------------------------
      Article binding + Details panel (title, slug, tag, excerpt, publish)
      --------------------------------------------------------- */
-  function bindArticle(a) {
+  function bindArticle(a, lang) {
     state.article = a;
     window.SC_ARTICLE_ID = a.article_id;
+    const useLang = lang === 'ar' ? 'ar' : (lang === 'en' ? 'en' : (window.SC_ARTICLE_LANG || 'en'));
+    window.SC_ARTICLE_LANG = useLang;
     try {
-      const q = a.uuid ? '?article=' + encodeURIComponent(a.uuid) : '?article_id=' + a.article_id;
+      const q = (a.uuid ? '?article=' + encodeURIComponent(a.uuid) : '?article_id=' + a.article_id) + (useLang === 'ar' ? '&lang=ar' : '');
       history.replaceState(null, '', location.pathname + q);
     } catch (_) { /* non-critical */ }
   }
@@ -1777,10 +1786,13 @@ function scCsrfHeaders(extra) {
         <p>These show on the article cards and the public page. The article stays hidden until you tick Published${a.can_publish ? '' : ' (needs the publish permission)'}.</p>
       </div>
       <div class="sc-details-form">
-        <label>Title<input type="text" id="sc-d-title" maxlength="160"></label>
+        <label>Title (English)<input type="text" id="sc-d-title" maxlength="160"></label>
+        <label>Title (Arabic / العربية)<input type="text" id="sc-d-title-ar" dir="rtl" maxlength="160" placeholder="عنوان المقال بالعربية"></label>
         <label>Slug <small>(the URL part; leave blank to build it from the title)</small><input type="text" id="sc-d-slug" maxlength="80"></label>
-        <label>Tag / topic<input type="text" id="sc-d-tag" maxlength="40"></label>
-        <label>Excerpt <small>(short summary, max 300 characters)</small><textarea id="sc-d-excerpt" rows="3" maxlength="300"></textarea></label>
+        <label>Tag / topic (English)<input type="text" id="sc-d-tag" maxlength="40"></label>
+        <label>Tag / topic (Arabic)<input type="text" id="sc-d-tag-ar" dir="rtl" maxlength="40" placeholder="موضوع"></label>
+        <label>Excerpt (English) <small>(short summary, max 300 characters)</small><textarea id="sc-d-excerpt" rows="2" maxlength="300"></textarea></label>
+        <label>Excerpt (Arabic / الملخص) <small>(max 300 characters)</small><textarea id="sc-d-excerpt-ar" dir="rtl" rows="2" maxlength="300" placeholder="ملخص قصير يظهر في بطاقة المقال"></textarea></label>
         <div id="sc-d-cats" class="sc-d-cats" hidden><span>Categories</span></div>
         <label class="sc-details-check"><input type="checkbox" id="sc-d-pub"> Published (visible on the public site)</label>
         <div class="sc-details-err" id="sc-d-err" hidden></div>
@@ -1794,9 +1806,12 @@ function scCsrfHeaders(extra) {
 
     const $ = (id) => modal.querySelector(id);
     $('#sc-d-title').value = a.title || '';
+    $('#sc-d-title-ar').value = a.title_ar || '';
     $('#sc-d-slug').value = a.slug || '';
     $('#sc-d-tag').value = (a.tag && a.tag.toLowerCase() !== 'topic') ? a.tag : '';
+    $('#sc-d-tag-ar').value = a.tag_ar || '';
     $('#sc-d-excerpt').value = a.excerpt || '';
+    $('#sc-d-excerpt-ar').value = a.excerpt_ar || '';
     $('#sc-d-pub').checked = !!a.is_published;
     $('#sc-d-pub').disabled = !a.can_publish;
     const $cats = $('#sc-d-cats');
@@ -1822,9 +1837,12 @@ function scCsrfHeaders(extra) {
           body: JSON.stringify({
             article_id: window.SC_ARTICLE_ID,
             title: $('#sc-d-title').value,
+            title_ar: $('#sc-d-title-ar').value,
             slug: $('#sc-d-slug').value,
             tag: $('#sc-d-tag').value,
+            tag_ar: $('#sc-d-tag-ar').value,
             excerpt: $('#sc-d-excerpt').value,
+            excerpt_ar: $('#sc-d-excerpt-ar').value,
             is_published: $('#sc-d-pub').checked ? 1 : 0,
             category_ids: $cats.hidden ? null : Array.from($cats.querySelectorAll('input:checked'), (i) => Number(i.value)),
           }),

@@ -17,11 +17,16 @@ if (!sc_can_read_file($filename)) {
 }
 
 $linkedArticle = sc_cms_article_by_file($filename);
+$linkedLang = 'en';
+if ($linkedArticle && !empty($linkedArticle['markdown_path_ar']) && sc_article_relative_path($filename) === $linkedArticle['markdown_path_ar']) {
+    $linkedLang = 'ar';
+}
 sc_json([
-    'ok'       => true,
-    'article_id' => $linkedArticle ? (int)$linkedArticle['id'] : null,
+    'ok'           => true,
+    'article_id'   => $linkedArticle ? (int)$linkedArticle['id'] : null,
     'article_uuid' => $linkedArticle ? (string)($linkedArticle['uuid'] ?? '') : '',
-    'filename' => basename($path),
-    'content'  => file_get_contents($path),
-    'modified' => date(DATE_ATOM, filemtime($path)),
+    'lang'         => $linkedLang,
+    'filename'     => basename($path),
+    'content'      => file_get_contents($path),
+    'modified'     => date(DATE_ATOM, filemtime($path)),
 ]);

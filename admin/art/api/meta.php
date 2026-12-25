@@ -23,12 +23,15 @@ if (!sc_can_edit_article($article)) sc_json(['error' => sc_edit_denied_message($
 
 if (!$isPost) sc_json(['ok' => true, 'article' => sc_article_meta($article)]);
 
-$title   = mb_substr(trim((string)($body['title'] ?? '')), 0, 160);
-$tag     = mb_substr(trim((string)($body['tag'] ?? '')), 0, 40);
-$excerpt = mb_substr(trim((string)($body['excerpt'] ?? '')), 0, 300);
-$slugIn  = trim((string)($body['slug'] ?? ''));
-if ($title === '')   sc_json(['error' => 'Title is required.'], 422);
-if ($excerpt === '') sc_json(['error' => 'Excerpt is required (it is the summary shown on the article cards).'], 422);
+$title     = mb_substr(trim((string)($body['title'] ?? '')), 0, 160);
+$titleAr   = mb_substr(trim((string)($body['title_ar'] ?? '')), 0, 160);
+$tag       = mb_substr(trim((string)($body['tag'] ?? '')), 0, 40);
+$tagAr     = mb_substr(trim((string)($body['tag_ar'] ?? '')), 0, 40);
+$excerpt   = mb_substr(trim((string)($body['excerpt'] ?? '')), 0, 300);
+$excerptAr = mb_substr(trim((string)($body['excerpt_ar'] ?? '')), 0, 300);
+$slugIn    = trim((string)($body['slug'] ?? ''));
+if ($title === '')   sc_json(['error' => 'Title (English) is required.'], 422);
+if ($excerpt === '') sc_json(['error' => 'Excerpt (English) is required (it is the summary shown on the article cards).'], 422);
 
 $slug = $slugIn !== '' ? slugify($slugIn) : slugify($title);
 if ($slug === '') $slug = (string)$article['slug'];
@@ -46,8 +49,8 @@ if (isset($body['category_ids']) && is_array($body['category_ids']) && can('arti
 $published = (int)$article['is_published'];
 if (can('articles.publish')) $published = !empty($body['is_published']) ? 1 : 0;   // without articles.publish the state never changes here
 
-db()->prepare('UPDATE articles SET title = ?, slug = ?, excerpt = ?, intro = ?, is_published = ? WHERE id = ?')
-    ->execute([$title, $slug, $excerpt, $excerpt, $published, $id]);
+db()->prepare('UPDATE articles SET title = ?, title_ar = ?, slug = ?, excerpt = ?, excerpt_ar = ?, intro = ?, intro_ar = ?, tag_ar = ?, is_published = ? WHERE id = ?')
+    ->execute([$title, $titleAr ?: null, $slug, $excerpt, $excerptAr ?: null, $excerpt, $excerptAr ?: null, $tagAr ?: null, $published, $id]);
 
 if ($tag !== '' && strcasecmp($tag, 'topic') !== 0) {
     db()->prepare('UPDATE articles SET tag = ? WHERE id = ?')->execute([$tag, $id]);

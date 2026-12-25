@@ -82,9 +82,13 @@ include __DIR__ . '/partials_header.php';
           $u       = (string)($a['uuid'] ?? '');
           $isLive  = !empty($a['is_published']);
           $canEditRow = $canEditAny || ($canEditOwn && isset($a['author_user_id']) && (int)$a['author_user_id'] === $meUserId);
-          $hasAr   = trim((string)($a['title_ar'] ?? '')) !== '' && trim((string)($a['excerpt_ar'] ?? '')) !== '';
+          $hasArMeta = trim((string)($a['title_ar'] ?? '')) !== '' && trim((string)($a['excerpt_ar'] ?? '')) !== '';
+          $hasArBody = trim((string)($a['markdown_path_ar'] ?? '')) !== '';
+          $hasAr = $hasArMeta && $hasArBody;
+          $hasPartialAr = !$hasAr && ($hasArMeta || $hasArBody);
           $thumb   = !empty($a['image_url']) ? mediaSrc($a['image_url']) : '';
           $editorUrl = 'art/?' . ($u !== '' ? 'article=' . rawurlencode($u) : 'article_id=' . $id);
+          $editorArUrl = $editorUrl . '&lang=ar';
           $publicUrl = !empty($a['slug']) ? '../article/' . rawurlencode((string)$a['slug']) : '../';
       ?>
       <tr>
@@ -117,7 +121,11 @@ include __DIR__ . '/partials_header.php';
               <?php endif; ?>
               <div class="article-submeta">
                 <code><?= e($a['slug']) ?></code>
-                <span class="status-pill <?= $hasAr ? 'status-pill-ok' : 'status-pill-warn' ?>" style="font-size:10px;padding:2px 7px;" title="<?= $hasAr ? 'English & Arabic ready' : 'Missing Arabic version' ?>"><?= $hasAr ? 'EN · AR' : 'EN only' ?></span>
+                <?php if ($canEditRow): ?>
+                  <a href="<?= e($hasArMeta ? $editorArUrl : 'article/' . $id) ?>" class="status-pill <?= $hasAr ? 'status-pill-ok' : 'status-pill-warn' ?>" style="font-size:10px;padding:2px 7px;text-decoration:none;" title="<?= $hasAr ? 'English & Arabic complete — click to edit Arabic' : ($hasPartialAr ? 'Arabic incomplete — click to finish' : 'Missing Arabic version — click to add') ?>"><?= $hasAr ? 'EN · AR' : ($hasPartialAr ? 'AR partial' : '+ Add AR') ?></a>
+                <?php else: ?>
+                  <span class="status-pill <?= $hasAr ? 'status-pill-ok' : 'status-pill-warn' ?>" style="font-size:10px;padding:2px 7px;" title="<?= $hasAr ? 'English & Arabic complete' : ($hasPartialAr ? 'Arabic incomplete' : 'Missing Arabic version') ?>"><?= $hasAr ? 'EN · AR' : ($hasPartialAr ? 'AR partial' : 'EN only') ?></span>
+                <?php endif; ?>
                 <?php if ($u !== ''): ?>
                   <button type="button" class="uuid-copy-btn" data-copy="<?= e($u) ?>" title="Copy UUID: <?= e($u) ?>">
                     <?= adminIcon('copy', 11) ?> <?= e(substr($u, 0, 8)) ?>

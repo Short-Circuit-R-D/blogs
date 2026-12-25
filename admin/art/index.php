@@ -13,6 +13,7 @@ if (!sc_can_use_editor()) {
   http_response_code(403);
   die('Your account is not allowed to use the Article Creator.');
 }
+$editorLang = (isset($_GET['lang']) && strtolower((string)$_GET['lang']) === 'ar') ? 'ar' : 'en';
 $editorArticle = null;
 // ?article=<uuid> is the permanent form; ?article_id=<id> keeps working for old bookmarks.
 if (!empty($_GET['article']) && is_string($_GET['article'])) {
@@ -27,6 +28,22 @@ if (!$editorArticle && (isset($_GET['article']) || isset($_GET['article_id']))) 
 if ($editorArticle && !sc_can_edit_article($editorArticle)) {
   http_response_code(403);
   die(htmlspecialchars(sc_edit_denied_message($editorArticle), ENT_QUOTES, 'UTF-8'));
+}
+$editorArticleFile = null;
+$editorLangBase = '';
+if ($editorArticle) {
+  $editorLangBase = !empty($editorArticle['uuid'])
+    ? '?article=' . rawurlencode((string)$editorArticle['uuid'])
+    : '?article_id=' . (int)$editorArticle['id'];
+  if ($editorLang === 'ar') {
+    $editorArticleFile = !empty($editorArticle['markdown_path_ar'])
+      ? basename((string)$editorArticle['markdown_path_ar'])
+      : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '-ar.md');
+  } else {
+    $editorArticleFile = !empty($editorArticle['markdown_path'])
+      ? basename((string)$editorArticle['markdown_path'])
+      : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '.md');
+  }
 }
 ?>
 <!DOCTYPE html>
@@ -51,6 +68,12 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
   </div>
 
   <div class="sc-topbar-actions">
+    <?php if ($editorArticle): ?>
+    <span class="sc-view-switch" role="group" aria-label="Article language">
+      <a href="<?= htmlspecialchars($editorLangBase . '&lang=en', ENT_QUOTES, 'UTF-8') ?>" class="sc-btn <?= $editorLang === 'en' ? 'sc-btn-primary' : 'sc-btn-ghost' ?>" style="text-decoration:none;padding:5px 10px;">EN</a>
+      <a href="<?= htmlspecialchars($editorLangBase . '&lang=ar', ENT_QUOTES, 'UTF-8') ?>" class="sc-btn <?= $editorLang === 'ar' ? 'sc-btn-primary' : 'sc-btn-ghost' ?>" style="text-decoration:none;padding:5px 10px;">AR</a>
+    </span>
+    <?php endif; ?>
     <span class="sc-view-switch" role="group" aria-label="Editor view">
       <button type="button" data-view="blocks">Blocks</button><button type="button" data-view="writer">Writer</button>
     </span>
@@ -113,6 +136,6 @@ if ($editorArticle && !sc_can_edit_article($editorArticle)) {
 <script src="../../public/assets/js/sc-md-editor.js?v=<?= (int)@filemtime(__DIR__ . '/../../public/assets/js/sc-md-editor.js') ?>" defer></script>
 <script src="assets/js/mermaid-builder.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/mermaid-builder.js') ?>" defer></script>
 <script src="assets/js/editor.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/editor.js') ?>" defer></script>
-<script>window.SC_UPLOADS_BASE = '../../uploads/articles/'; window.SC_ARTICLE_ID = <?= $editorArticle ? (int)$editorArticle['id'] : 'null' ?>; window.SC_ARTICLE_FILE = <?= json_encode($editorArticle ? ($editorArticle['markdown_path'] ? basename($editorArticle['markdown_path']) : ($editorArticle['slug'] . '-' . $editorArticle['id'] . '.md')) : null) ?>;</script>
+<script>window.SC_UPLOADS_BASE = '../../uploads/articles/'; window.SC_ARTICLE_ID = <?= $editorArticle ? (int)$editorArticle['id'] : 'null' ?>; window.SC_ARTICLE_LANG = <?= json_encode($editorLang) ?>; window.SC_ARTICLE_FILE = <?= json_encode($editorArticleFile) ?>;</script>
 </body>
 </html>

@@ -18,6 +18,7 @@ if (!is_array($body) || !isset($body['filename']) || !isset($body['content'])) {
 $filename = sc_safe_filename((string) $body['filename']);
 $content  = (string) $body['content'];
 $articleId = isset($body['article_id']) ? (int)$body['article_id'] : 0;
+$lang = (($body['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
 $hint = (isset($body['meta']) && is_array($body['meta'])) ? $body['meta'] : [];   // title / summary / topic from an imported zip's front matter
 
 $article = null;
@@ -25,11 +26,16 @@ if ($articleId) {
     $article = sc_cms_article($articleId);
     if (!$article) sc_json(['error' => 'CMS article not found'], 404);
     if (!sc_can_edit_article($article)) sc_json(['error' => sc_edit_denied_message($article)], 403);
-    // A CMS article keeps ONE Markdown file for its whole life: the file it is already linked to, so a slug or
-    // title change can never disconnect it from its public page. Only a row with no file yet gets slug-id.
-    $filename = !empty($article['markdown_path'])
-        ? basename((string)$article['markdown_path'])
-        : $article['slug'] . '-' . $article['id'];
+    // Keep ONE Markdown file per language for the article's whole life.
+    if ($lang === 'ar') {
+        $filename = !empty($article['markdown_path_ar'])
+            ? basename((string)$article['markdown_path_ar'])
+            : $article['slug'] . '-' . $article['id'] . '-ar';
+    } else {
+        $filename = !empty($article['markdown_path'])
+            ? basename((string)$article['markdown_path'])
+            : $article['slug'] . '-' . $article['id'];
+    }
 } else {
     // Saving by file name: if that file already belongs to a CMS article the same rule applies as above.
     $linked = sc_cms_article_by_file($filename);
@@ -37,6 +43,9 @@ if ($articleId) {
         if (!sc_can_edit_article($linked)) sc_json(['error' => sc_edit_denied_message($linked)], 403);
         $article = $linked;
         $articleId = (int)$linked['id'];
+        if (!empty($linked['markdown_path_ar']) && sc_article_relative_path($filename) === $linked['markdown_path_ar']) {
+            $lang = 'ar';
+        }
     } elseif (!can('articles.create') && !can('articles.update_any')) {
         sc_json(['error' => 'You are not allowed to create articles.'], 403);
     }
@@ -90,18 +99,25 @@ if (!$article) {
     $created = true;
     $isNew = true;
 } else {
-    if (file_put_contents($path, $content) === false) {
+    $saveContent = $content;
+    if ($lang === 'ar') {
+        $saveContent = ltrim(str_replace("\r\n", "\n", $saveContent));
+        if (!preg_match('/^<!--\s*dir:\s*rtl\s*-->/i', $saveContent)) {
+            $saveContent = "<!-- dir: rtl -->\n\n" . $saveContent;
+        }
+    }
+    if (file_put_contents($path, $saveContent) === false) {
         sc_json(['error' => 'Could not write file'], 500);
     }
-    // The dashboard owns articles.title. Saving the body here only links the Markdown file; a "# Title" line inside
-    // the file is a working heading and is never copied into the database (it is also hidden on the public page).
-    db()->prepare('UPDATE articles SET markdown_path = ? WHERE id = ?')->execute([sc_article_relative_path(basename($path)), $articleId]);
+    $col = $lang === 'ar' ? 'markdown_path_ar' : 'markdown_path';
+    db()->prepare("UPDATE articles SET $col = ? WHERE id = ?")->execute([sc_article_relative_path(basename($path)), $articleId]);
 }
 
 $fresh = sc_cms_article($articleId);
 sc_json([
     'ok'       => true,
     'filename' => basename($path),
+    'lang'     => $lang,
     'isNew'    => $isNew,
     'created'  => $created,
     'savedAt'  => date(DATE_ATOM),

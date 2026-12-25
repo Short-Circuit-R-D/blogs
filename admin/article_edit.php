@@ -228,8 +228,19 @@ include __DIR__ . '/partials_header.php';
 <?php if (!empty($_GET['caterr']) && is_string($_GET['caterr'])): ?><div class="alert">Article saved, but not the categories: <?= e($_GET['caterr']) ?></div><?php endif; ?>
 <?php if (isset($_GET['saved'])): ?><div class="alert-ok">Saved.</div><?php endif; ?>
 <?php if ($notifiedCount !== null): ?><div class="alert-ok">Sent to <?= (int)$notifiedCount ?> subscriber<?= $notifiedCount === 1 ? '' : 's' ?>.</div><?php endif; ?>
-<?php if ($id): ?>
-<div class="notify-box"><div><strong>Article content</strong><p class="hint" style="margin:2px 0 0;">The article body is edited as block-based Markdown in Article Creator.</p></div><a class="btn-secondary" href="art/?<?= !empty($article['uuid']) ? 'article=' . e($article['uuid']) : 'article_id=' . (int)$id ?>"><?= adminIcon('editor', 14) ?> Edit content</a></div>
+<?php if ($id):
+    $__artRef = !empty($article['uuid']) ? 'article=' . e($article['uuid']) : 'article_id=' . (int)$id;
+?>
+<div class="notify-box">
+  <div>
+    <strong>Article content (EN &amp; AR)</strong>
+    <p class="hint" style="margin:2px 0 0;">Write or edit both the English and Arabic article bodies in Article Creator, or upload <code>.md</code> files below.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn-secondary" href="art/?<?= $__artRef ?>&amp;lang=en"><?= adminIcon('editor', 14) ?> Edit EN Content</a>
+    <a class="btn-primary" href="art/?<?= $__artRef ?>&amp;lang=ar"><?= adminIcon('editor', 14) ?> <?= !empty($article['markdown_path_ar']) ? 'Edit AR Content' : 'Add AR Content' ?></a>
+  </div>
+</div>
 <?php endif; ?>
 <?php if ($id): $articleUuid = (string)($article['uuid'] ?? ''); ?>
 <div class="notify-box uuid-box">
