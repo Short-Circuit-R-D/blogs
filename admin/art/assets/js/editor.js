@@ -127,7 +127,8 @@ function scCsrfHeaders(extra) {
     host.innerHTML = '';
     const root = document.createElement('div');
     root.className = 'scmd';
-    const key = 'admin-art-' + (window.SC_ARTICLE_ID || 'new');
+    // One draft per article AND language (or per loose file), so EN and AR never restore into each other.
+    const key = 'admin-art-' + (window.SC_ARTICLE_ID || ('file-' + (state.currentFile || 'new'))) + '-' + (window.SC_ARTICLE_LANG || 'en');
     Object.assign(root.dataset, { uploadUrl: 'api/upload.php', uploadsBase: window.SC_UPLOADS_BASE.replace(/articles\/$/, ''),
       csrf: document.querySelector('meta[name="csrf-token"]').content, draftKey: key });
     const ta = document.createElement('textarea');
@@ -168,7 +169,7 @@ function scCsrfHeaders(extra) {
     $canvas.innerHTML = '';
     $canvas.dir = state.direction === 'rtl' ? 'rtl' : 'ltr';
     $canvas.classList.toggle('rtl', state.direction === 'rtl');
-    if ($btnDirection) $btnDirection.textContent = state.direction === 'rtl' ? 'RTL (عربي)' : 'LTR (English)';
+    if ($btnDirection) $btnDirection.textContent = state.direction === 'rtl' ? 'RTL' : 'LTR';
 
     if (state.blocks.length === 0) {
       const empty = document.createElement('div');
@@ -1663,6 +1664,7 @@ function scCsrfHeaders(extra) {
         state.dirty = false;
         state.direction = window.SC_ARTICLE_LANG === 'ar' ? 'rtl' : 'ltr';
         $filenameInput.value = filename.replace(/\.md$/i, '');
+        syncLangUi();
         render();
         if (window.SC_ARTICLE_LANG === 'ar') {
           toast('No Arabic version yet — write, paste or import it here, then click Save.');
@@ -1677,7 +1679,7 @@ function scCsrfHeaders(extra) {
       if (data.lang) window.SC_ARTICLE_LANG = data.lang;
       if (window.SC_ARTICLE_LANG === 'ar') state.direction = 'rtl';
       if (data.article_id) {
-        if (window.SC_ARTICLE_ID !== data.article_id) bindArticle({ article_id: data.article_id, uuid: data.article_uuid || '' }, data.lang);
+        bindArticle({ article_id: data.article_id, uuid: data.article_uuid || '' }, data.lang);
       } else {
         unbindArticle();   // a loose file must never inherit the previous article's id (Save would overwrite that article)
       }
@@ -1698,12 +1700,14 @@ function scCsrfHeaders(extra) {
       return;
     }
     const content = view === 'writer' && writer ? writer.ta.value : blocksToMarkdown(state.blocks);
+    if (!confirmLanguage(content)) return;
     try {
       const res = await fetch('api/save.php', {
         method: 'POST',
         headers: scCsrfHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           filename: name,
+          current_file: state.currentFile,
           content,
           article_id: window.SC_ARTICLE_ID || null,
           lang: window.SC_ARTICLE_LANG || 'en',
@@ -1733,11 +1737,46 @@ function scCsrfHeaders(extra) {
   /* ---------------------------------------------------------
      Article binding + Details panel (title, slug, tag, excerpt, publish)
      --------------------------------------------------------- */
+  /* The EN/AR links and the Save label must always describe the article that is open NOW,
+     not the one the page was first loaded with. */
+  function syncLangUi() {
+    const box = document.getElementById('sc-lang-switch');
+    const lang = window.SC_ARTICLE_LANG === 'ar' ? 'ar' : 'en';
+    const id = window.SC_ARTICLE_ID;
+    if (box) {
+      box.hidden = !id;
+      const uuid = state.article && state.article.uuid;
+      const base = uuid ? '?article=' + encodeURIComponent(uuid) : '?article_id=' + id;
+      box.querySelectorAll('a[data-lang]').forEach((a) => {
+        const on = a.dataset.lang === lang;
+        if (id) a.setAttribute('href', base + '&lang=' + a.dataset.lang);
+        a.classList.toggle('sc-btn-primary', on);
+        a.classList.toggle('sc-btn-ghost', !on);
+      });
+    }
+    if ($btnSave) $btnSave.textContent = 'Save ' + lang.toUpperCase();
+  }
+
+  /* Asks before saving text that clearly belongs to the other language. */
+  function confirmLanguage(content) {
+    const text = content.replace(/```[\s\S]*?```/g, ' ').replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/\]\([^)]*\)/g, ']').replace(/https?:\/\/\S+/g, ' ');
+    const ar = (text.match(/[\u0621-\u064A]/g) || []).length;
+    const en = (text.match(/[A-Za-z]/g) || []).length;
+    if (ar + en < 40) return true;
+    const share = ar / (ar + en);
+    if ((window.SC_ARTICLE_LANG || 'en') === 'ar') {
+      return share > 0.2 || confirm('You are saving to the ARABIC version, but the text is mostly English.\nSave anyway?');
+    }
+    return share < 0.5 || confirm('You are saving to the ENGLISH version, but the text is mostly Arabic.\nSave anyway?');
+  }
+
   function bindArticle(a, lang) {
     state.article = a;
     window.SC_ARTICLE_ID = a.article_id;
     const useLang = lang === 'ar' ? 'ar' : (lang === 'en' ? 'en' : (window.SC_ARTICLE_LANG || 'en'));
     window.SC_ARTICLE_LANG = useLang;
+    syncLangUi();
     try {
       const q = (a.uuid ? '?article=' + encodeURIComponent(a.uuid) : '?article_id=' + a.article_id) + (useLang === 'ar' ? '&lang=ar' : '');
       history.replaceState(null, '', location.pathname + q);
@@ -1749,6 +1788,8 @@ function scCsrfHeaders(extra) {
     state.importMeta = null;
     window.SC_ARTICLE_ID = null;
     window.SC_ARTICLE_FILE = null;
+    window.SC_ARTICLE_LANG = 'en';   // a new or loose document must not inherit the last article's language
+    syncLangUi();
     try { history.replaceState(null, '', location.pathname); } catch (_) { /* non-critical */ }
   }
 
@@ -2072,6 +2113,7 @@ function scCsrfHeaders(extra) {
 
     document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
     applyView();
+    syncLangUi();
     render();
     refreshFileList();
   }

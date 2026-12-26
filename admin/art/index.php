@@ -68,18 +68,18 @@ if ($editorArticle) {
   </div>
 
   <div class="sc-topbar-actions">
-    <?php if ($editorArticle): ?>
-    <span class="sc-view-switch" role="group" aria-label="Article language">
-      <a href="<?= htmlspecialchars($editorLangBase . '&lang=en', ENT_QUOTES, 'UTF-8') ?>" class="sc-btn <?= $editorLang === 'en' ? 'sc-btn-primary' : 'sc-btn-ghost' ?>" style="text-decoration:none;padding:5px 10px;">EN</a>
-      <a href="<?= htmlspecialchars($editorLangBase . '&lang=ar', ENT_QUOTES, 'UTF-8') ?>" class="sc-btn <?= $editorLang === 'ar' ? 'sc-btn-primary' : 'sc-btn-ghost' ?>" style="text-decoration:none;padding:5px 10px;">AR</a>
+    <span class="sc-view-switch" id="sc-lang-switch" role="group" aria-label="Article language"<?= $editorArticle ? '' : ' hidden' ?>>
+      <?php foreach (['en', 'ar'] as $l): ?>
+      <a data-lang="<?= $l ?>" href="<?= htmlspecialchars($editorLangBase . '&lang=' . $l, ENT_QUOTES, 'UTF-8') ?>" class="sc-btn <?= $editorLang === $l ? 'sc-btn-primary' : 'sc-btn-ghost' ?>" style="text-decoration:none;padding:5px 10px;"><?= strtoupper($l) ?></a>
+      <?php endforeach; ?>
     </span>
-    <?php endif; ?>
+    <style>#sc-lang-switch[hidden]{display:none}</style>
     <span class="sc-view-switch" role="group" aria-label="Editor view">
       <button type="button" data-view="blocks">Blocks</button><button type="button" data-view="writer">Writer</button>
     </span>
     <button type="button" id="sc-btn-new" class="sc-btn sc-btn-ghost">New</button>
     <button type="button" id="sc-btn-refresh" class="sc-btn sc-btn-ghost">Refresh</button>
-    <button type="button" id="sc-btn-direction" class="sc-btn sc-btn-ghost" title="Toggle article text direction">LTR (English)</button>
+    <button type="button" id="sc-btn-direction" class="sc-btn sc-btn-ghost" title="Text direction only. It does NOT switch language: use EN / AR for that.">LTR</button>
     <button type="button" id="sc-btn-import" class="sc-btn sc-btn-ghost">Import</button>
     <input type="file" id="sc-import-file-input" accept=".md,.markdown,.txt,.html,.htm,.docx,.pdf,.zip" hidden>
     <button type="button" id="sc-btn-pdf-settings" class="sc-btn sc-btn-ghost" title="PDF font, spacing &amp; line-height settings">PDF Settings</button>

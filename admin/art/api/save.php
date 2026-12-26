@@ -43,9 +43,13 @@ if ($articleId) {
         if (!sc_can_edit_article($linked)) sc_json(['error' => sc_edit_denied_message($linked)], 403);
         $article = $linked;
         $articleId = (int)$linked['id'];
-        if (!empty($linked['markdown_path_ar']) && sc_article_relative_path($filename) === $linked['markdown_path_ar']) {
-            $lang = 'ar';
+        // Never overwrite an article that is not the one open in the editor just because the typed name matches it.
+        if (basename((string)($body['current_file'] ?? '')) !== basename(sc_article_path($filename))) {
+            sc_json(['error' => 'Another article already uses this file name. Open that article to edit it, or choose a different name.'], 409);
         }
+        // The file itself says which language it is, whatever the browser sent.
+        $rel = sc_article_relative_path($filename);
+        $lang = ($rel !== ($linked['markdown_path'] ?? null) && $rel === ($linked['markdown_path_ar'] ?? null)) ? 'ar' : 'en';
     } elseif (!can('articles.create') && !can('articles.update_any')) {
         sc_json(['error' => 'You are not allowed to create articles.'], 403);
     }
@@ -99,6 +103,25 @@ if (!$article) {
     $created = true;
     $isNew = true;
 } else {
+    // EN and AR must never share a file, and no two articles may share one. Fall back to the article's own name.
+    $rel = sc_article_relative_path(basename($path));
+    $other = $lang === 'ar' ? 'markdown_path' : 'markdown_path_ar';
+    $taken = db()->prepare('SELECT COUNT(*) FROM articles WHERE id <> ? AND (markdown_path = ? OR markdown_path_ar = ?)');
+    $taken->execute([$articleId, $rel, $rel]);
+    if ($rel === (string)($article[$other] ?? '') || (int)$taken->fetchColumn() > 0) {
+        $path = sc_article_path($article['slug'] . '-' . $article['id'] . ($lang === 'ar' ? '-ar' : ''));
+        $isNew = !file_exists($path);
+    }
+
+    // Keep a copy of what is about to be overwritten.
+    if (is_file($path)) {
+        $backupDir = SC_ARTICLES_DIR . '/.backup';
+        if (!is_dir($backupDir) && @mkdir($backupDir, 0775, true)) {
+            @file_put_contents($backupDir . '/.htaccess', "Require all denied\n");
+        }
+        @copy($path, $backupDir . '/' . date('Ymd-His') . '-' . basename($path));
+    }
+
     $saveContent = $content;
     if ($lang === 'ar') {
         $saveContent = ltrim(str_replace("\r\n", "\n", $saveContent));
